@@ -86,6 +86,8 @@ Highlights, refraction, translucency, blur and shadows follow the formulas and v
 - `⇧H` / `⇧V` flip the selected artwork horizontally or vertically, and `⇧R` turns it 90° clockwise. The Composition inspector sets an exact rotation (−180° to 180°) and the flips
 - On canvas, the selected artwork has corner handles to resize and a stalk handle to rotate. Hold `⇧` while rotating to snap to 15°
 - Export WebP (`1024`) from the export menu or the command palette.
+- Drag and drop: drop SVG, PNG, JPEG or WebP files anywhere in the window to add them as layers. Dropped on the icon, a layer is centred on the point where you released it. Dropping a `.lcomp` project opens it. Other files are refused with a message
+- Remove background (on device): the layer menu, or the palette, cuts the background out of a picture. It works best on flat backgrounds such as logos on white. The picture is processed in your browser and is never uploaded. "Wider tolerance" handles gradients and off-white backgrounds, at some risk to pale details
 - Layer search: the search box above the layer list filters by name. Press Escape to clear it. Reordering still uses the full tree
 - Glass presets (Clear, Frosted, Dark, Layered, Chromatic) in the command palette, under "Glass preset". They apply to the selected layers and are starting points, not Apple's materials. "Save selected layer glass as preset" keeps a layer's glass for reuse in this browser
 - Colour tokens: "Export colour tokens" writes a W3C-style `.tokens.json` of every colour in the document, with OKLCH values and WCAG contrast against white and black

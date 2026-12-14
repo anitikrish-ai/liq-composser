@@ -62,17 +62,17 @@ function FileUploadZone({ onFiles, compact = false }: { onFiles: (files: File[])
       data-drag-over={over}
       data-compact={compact}
     >
-      <button type="button" onClick={() => inputRef.current?.click()} title="Import SVG, PNG, or JPEG">
+      <button type="button" onClick={() => inputRef.current?.click()} title="Import SVG, PNG, JPEG or WebP">
         <Plus size={compact ? 14 : 18} />
         <span>
           Import Artwork…
-          <span className="layer-import-caption">Drop SVG, PNG, or JPEG</span>
+          <span className="layer-import-caption">Drop SVG, PNG, JPEG or WebP</span>
         </span>
       </button>
       <input
         ref={inputRef}
         type="file"
-        accept="image/svg+xml,image/png,image/jpeg"
+        accept="image/svg+xml,image/png,image/jpeg,image/webp"
         multiple
         className="hidden"
         onChange={(e) => {

@@ -118,12 +118,36 @@ the colour picker. Contrast is reported in the tokens and in the export message,
 not in an interactive checker panel. Glass presets have not been judged by eye
 against the shader.
 
+## 2c. Added in the latest session
+
+- **Drag and drop.** Images dropped anywhere in the window become layers. A drop
+  on the icon centres the layer on the release point, and a multi-file drop is
+  offset so the layers do not stack exactly. SVG, PNG, JPEG and WebP are
+  accepted. Other files are refused with a message, not ignored.
+- **Background removal, on device.** `src/engine/backgroundRemoval.ts` finds the
+  background colour from the edges, then removes only the background that
+  connects to the edge, so a same-coloured area enclosed by the subject survives.
+  It refuses when the result would be nearly empty (over 92% removed), when the
+  edges are already transparent, or when no edge colour matched. The browser
+  wrapper computes the matte at up to 1600 px and stretches it over the full-size
+  picture (up to 4096 px), so large logos keep their edges.
+- **Persistence fix.** Persistence saves a layer's picture only when the layer
+  first appears. A picture replaced in place, such as after background removal,
+  is now written explicitly. Without this it would revert after a reload.
+
+The background removal is classical image processing, not a neural model. It was
+chosen because it runs with no download, no upload and no new dependency, and its
+behaviour can be tested here. It will not cut out complex photographs. A model
+could be added later, but it would need a licence check, a download size decision,
+and a browser test. None of those are possible from this environment.
+
 ## 3. Verification
 
 - `npx tsc --noEmit`: passes.
-- `npm test`: 72 tests pass across the store (selection, locking, removal,
+- `npm test`: 81 tests pass across the store (selection, locking, removal,
   nudging, duplicate, cut, bulk lock, rotation and flip, undo, glass presets),
-  the transform maths, colour maths and tokens, project statistics and layer search.
+  the transform maths, colour maths and tokens, project statistics, layer search,
+  background removal and drop-point maths.
 - `npm run build`: passes. The existing chunk-size warning is unchanged.
 - Not verified: anything visual or interactive. No browser or GPU was available,
   so the renderer output for rotated and flipped artwork, the canvas handles, the
@@ -144,8 +168,9 @@ against the shader.
 6. Vector tools and typography: Bézier path layers, boolean operations, text
    layers. These change the layer schema, so they need a `.lcomp` version bump and
    migration.
-7. Image tools: per-layer adjustments in a worker or shader, background removal
-   (model size and delivery to be decided), masking, tracing.
+7. Image tools: per-layer adjustments in a worker or shader, masking, tracing.
+   Background removal exists but is classical, not learned. A learned model would
+   need the licence, size and browser checks listed in section 2c.
 8. Brand workspace and asset library.
 9. Touch: pinch zoom and two-finger pan on the canvas. Zoom is currently stepped.
 10. Interface review: resizable panels, collapsible sidebars, theme support.

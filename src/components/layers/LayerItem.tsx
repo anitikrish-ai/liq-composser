@@ -19,6 +19,7 @@ import {
 } from '../../store/iconStore';
 import type { CSSProperties } from 'react';
 import type { FillConfig, Layer } from '../../types/index';
+import { removeLayerBackground } from '../../engine/backgroundRemover';
 import { CaretRight, Eye, EyeSlash, Stack, Image, Copy, X, LockSimple, LockSimpleOpen } from '@phosphor-icons/react';
 import { LayerMenu, type MenuEntry } from './LayerMenu';
 import { LAYER_INDENT } from './useLayerDrag';
@@ -47,6 +48,9 @@ function menuEntries(layer: Layer, rename: () => void): MenuEntry[] {
     { label: 'Rename', onSelect: rename },
     { label: layer.visible ? 'Hide' : 'Show', onSelect: () => toggleLayerVisibility(layer.id) },
     { label: layer.locked ? 'Unlock' : 'Lock', onSelect: () => toggleLayerLock(layer.id) },
+    ...(layer.blobUrl && layer.type !== 'group'
+      ? [{ label: 'Remove background', onSelect: () => { void removeLayerBackground(layer.id); } }]
+      : []),
     { label: 'Cut', separated: true, onSelect: () => { toClipboard(cutLayer(layer.id)); selectLayer(null); } },
     { label: 'Copy', onSelect: () => toClipboard(copyLayer(layer.id)) },
     { label: 'Paste', disabled: !copiedLayerMarker(), onSelect: () => { pasteLayers().catch(console.error); } },

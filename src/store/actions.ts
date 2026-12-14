@@ -2,6 +2,7 @@ import { normalizeAngle, transformOf, isTransformed } from '../engine/transform'
 import { applyGlassPreset, BUILTIN_GLASS_PRESETS, readCustomPresets, saveCustomPreset, writeCustomPresets } from '../engine/glassPresets';
 import { buildTokens, collectColors, weakestTextContrast } from '../engine/brandTokens';
 import { projectStats } from '../engine/projectStats';
+import { removeLayerBackground } from '../engine/backgroundRemover';
 import {
   $layers,
   $background,
@@ -124,11 +125,11 @@ export function importImages() {
   const input = document.createElement('input');
   input.type = 'file';
   input.multiple = true;
-  input.accept = '.svg,.png,.jpg,.jpeg,image/svg+xml,image/png,image/jpeg';
+  input.accept = '.svg,.png,.jpg,.jpeg,.webp,image/svg+xml,image/png,image/jpeg,image/webp';
   input.onchange = () => {
     const files = imageFiles(Array.from(input.files ?? []));
     if (files.length) addImageFiles(files).catch(console.error);
-    else toast('Choose SVG, PNG or JPEG files.', 'error');
+    else toast('Choose SVG, PNG, JPEG or WebP files.', 'error');
   };
   input.click();
 }
@@ -268,6 +269,8 @@ export const COMMANDS: Command[] = [
   { id: 'glass.clearCustom', title: 'Forget saved glass presets', group: 'Layer', keywords: 'glass material delete', run: clearCustomGlassPresets },
   { id: 'brand.tokens', title: 'Export colour tokens (design tokens JSON)', group: 'Export', keywords: 'brand palette colours contrast oklch', run: exportBrandTokens },
   { id: 'file.stats', title: 'Show project statistics', group: 'File', keywords: 'count summary layers', run: showProjectStats },
+  { id: 'layer.removeBackground', title: 'Remove background from layer (on device)', group: 'Layer', keywords: 'cut out isolate transparent logo private', enabled: hasSelection, run: () => void removeSelectedBackground(24) },
+  { id: 'layer.removeBackgroundWide', title: 'Remove background, wider tolerance', group: 'Layer', keywords: 'gradient stubborn cut out', enabled: hasSelection, run: () => void removeSelectedBackground(40) },
   { id: 'layer.flipH', title: 'Flip layer horizontally', group: 'Layer', keywords: 'mirror', enabled: hasSelection, run: () => void setLayersTransform(selectedIds(), (l) => ({ flipX: !l.flipX })) },
   { id: 'layer.flipV', title: 'Flip layer vertically', group: 'Layer', keywords: 'mirror', enabled: hasSelection, run: () => void setLayersTransform(selectedIds(), (l) => ({ flipY: !l.flipY })) },
   { id: 'layer.rotate90', title: 'Rotate layer 90° clockwise', group: 'Layer', keywords: 'turn', enabled: hasSelection, run: () => void setLayersTransform(selectedIds(), (l) => ({ rotation: normalizeAngle(transformOf(l).rotation + 90) })) },
@@ -470,4 +473,13 @@ function showProjectStats() {
     `${s.total} items: ${s.artwork} artwork, ${s.fillOnly} fill-only, ${s.groups} groups · ${s.glass} glass · ${s.locked} locked · ${s.hidden} hidden · ${s.transformed} rotated or flipped`,
     'info',
   );
+}
+
+function removeSelectedBackground(tolerance: number) {
+  const id = selectedId();
+  if (!id) {
+    toast('Select an image layer first', 'info');
+    return Promise.resolve(false);
+  }
+  return removeLayerBackground(id, tolerance);
 }
