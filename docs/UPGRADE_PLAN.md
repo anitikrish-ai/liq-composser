@@ -94,12 +94,36 @@ Baseline before this upgrade: `tsc` clean, production build clean, no tests.
   PNG for WebP. In that case it shows an error instead of saving a PNG named
   `.webp`.
 
+## 2b. Added in the most recent session
+
+- **Layer search.** A search box above the layer list filters layers by name,
+  case-insensitively. Escape clears it. Reordering still uses the full tree.
+- **Selection outlines.** Each selected layer that isn't being edited shows a
+  dashed outline, so a multi-selection is visible on canvas.
+- **Glass presets.** Five built-in starting points (Clear, Frosted, Dark,
+  Layered, Chromatic) built from the glass controls the renderer already reads.
+  Applied from the palette to the selected layers. Custom presets can be saved
+  from a layer and reapplied. They are kept in `localStorage` for this browser
+  only.
+- **Colour maths and tokens.** `src/engine/color.ts` parses hex and hsl, computes
+  WCAG contrast ratios and grades, and converts to OKLCH (checked against
+  published reference values). "Export colour tokens" writes a W3C-style
+  `.tokens.json` of every distinct colour in the document, with OKLCH and
+  contrast in `$extensions`.
+- **Project statistics.** A palette command summarises the layers, glass,
+  locked, hidden and rotated items.
+
+Limits of this session: the OKLCH readout is in the token export only, not in
+the colour picker. Contrast is reported in the tokens and in the export message,
+not in an interactive checker panel. Glass presets have not been judged by eye
+against the shader.
+
 ## 3. Verification
 
 - `npx tsc --noEmit`: passes.
-- `npm test`: 47 tests pass across the store (selection, locking, removal,
-  nudging, duplicate, cut, bulk lock, rotation and flip, undo) and the transform
-  maths.
+- `npm test`: 72 tests pass across the store (selection, locking, removal,
+  nudging, duplicate, cut, bulk lock, rotation and flip, undo, glass presets),
+  the transform maths, colour maths and tokens, project statistics and layer search.
 - `npm run build`: passes. The existing chunk-size warning is unchanged.
 - Not verified: anything visual or interactive. No browser or GPU was available,
   so the renderer output for rotated and flipped artwork, the canvas handles, the

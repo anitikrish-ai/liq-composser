@@ -54,7 +54,7 @@ import { GridFour, CircleHalf } from "@phosphor-icons/react";
 import type { Layer, LayerLayout } from "../../types/index";
 import { layersForPlatform, platformProfile } from "../../engine/platforms";
 import { cssTransform, transformOf } from "../../engine/transform";
-import { TransformHandles } from "./TransformHandles";
+import { ArtOutline, TransformHandles } from "./TransformHandles";
 
 const ICON_BASE_SIZE = 750; // px at 100% zoom
 
@@ -197,6 +197,7 @@ export function IconCanvas() {
     const lightAngle = useStore($lightAngle);
     const zoom = useStore($zoom);
     const selectedLayerId = useStore($selectedLayerId);
+    const selectedLayerIds = useStore($selectedLayerIds);
     const hoveredLayerId = useStore($hoveredLayerId);
     const webgl2Status = useStore($webgl2Status);
     const webgl2Error = useStore($webgl2Error);
@@ -787,6 +788,18 @@ export function IconCanvas() {
                     iconSize={iconSize}
                     areaRef={iconAreaRef}
                 />
+                {effectiveLayers
+                    .filter(
+                        l =>
+                            selectedLayerIds.includes(l.id) &&
+                            l.id !== selectedLayerId &&
+                            l.visible &&
+                            l.type !== "group" &&
+                            !!l.blobUrl,
+                    )
+                    .map(l => (
+                        <ArtOutline key={l.id} layer={l} iconSize={iconSize} />
+                    ))}
                 <canvas
                     ref={transitionCanvasRef}
                     width={renderSize}

@@ -1,4 +1,7 @@
 import { normalizeAngle, transformOf, isTransformed } from '../engine/transform';
+import { applyGlassPreset, BUILTIN_GLASS_PRESETS, readCustomPresets, saveCustomPreset, writeCustomPresets } from '../engine/glassPresets';
+import { buildTokens, collectColors, weakestTextContrast } from '../engine/brandTokens';
+import { projectStats } from '../engine/projectStats';
 import {
   $layers,
   $background,
@@ -252,6 +255,19 @@ export const COMMANDS: Command[] = [
       setLayersLocked(ids, anyUnlocked);
     },
   },
+  ...BUILTIN_GLASS_PRESETS.map((p): Command => ({
+    id: `glass.${p.id}`,
+    title: `Glass preset: ${p.name}`,
+    group: 'Layer',
+    keywords: `glass material ${p.description}`,
+    enabled: hasSelection,
+    run: () => void applyGlassPreset(selectedIds(), p),
+  })),
+  { id: 'glass.saveCustom', title: 'Save selected layer glass as preset', group: 'Layer', keywords: 'glass material remember', enabled: hasSelection, run: saveSelectedGlassPreset },
+  { id: 'glass.applyCustom', title: 'Apply latest saved glass preset', group: 'Layer', keywords: 'glass material custom', enabled: hasSelection, run: applyLatestCustomGlass },
+  { id: 'glass.clearCustom', title: 'Forget saved glass presets', group: 'Layer', keywords: 'glass material delete', run: clearCustomGlassPresets },
+  { id: 'brand.tokens', title: 'Export colour tokens (design tokens JSON)', group: 'Export', keywords: 'brand palette colours contrast oklch', run: exportBrandTokens },
+  { id: 'file.stats', title: 'Show project statistics', group: 'File', keywords: 'count summary layers', run: showProjectStats },
   { id: 'layer.flipH', title: 'Flip layer horizontally', group: 'Layer', keywords: 'mirror', enabled: hasSelection, run: () => void setLayersTransform(selectedIds(), (l) => ({ flipX: !l.flipX })) },
   { id: 'layer.flipV', title: 'Flip layer vertically', group: 'Layer', keywords: 'mirror', enabled: hasSelection, run: () => void setLayersTransform(selectedIds(), (l) => ({ flipY: !l.flipY })) },
   { id: 'layer.rotate90', title: 'Rotate layer 90° clockwise', group: 'Layer', keywords: 'turn', enabled: hasSelection, run: () => void setLayersTransform(selectedIds(), (l) => ({ rotation: normalizeAngle(transformOf(l).rotation + 90) })) },
@@ -394,4 +410,64 @@ export function installGlobalShortcuts(): () => void {
     document.removeEventListener('keydown', onKey);
     offMenu?.();
   };
+}
+
+function saveSelectedGlassPreset() {
+  const id = selectedId();
+  const layer = id ? $layers.get().find((l) => l.id === id) : undefined;
+  if (!layer || layer.type === 'group') {
+    toast('Select a layer to save its glass', 'info');
+    return;
+  }
+  const name = `Custom ${readCustomPresets().length + 1}`;
+  saveCustomPreset(name, layer.liquidGlass);
+  toast(`Saved ${name}. Apply it from the command palette.`, 'success');
+}
+
+function applyLatestCustomGlass() {
+  const preset = readCustomPresets()[0];
+  if (!preset) {
+    toast('No saved glass presets yet', 'info');
+    return;
+  }
+  const count = applyGlassPreset(selectedIds(), preset);
+  if (count) toast(`Applied ${preset.name} to ${count} layer${count === 1 ? '' : 's'}`, 'success');
+  else toast('Select an editable layer first', 'info');
+}
+
+function clearCustomGlassPresets() {
+  writeCustomPresets([]);
+  toast('Saved glass presets cleared', 'info');
+}
+
+export function exportBrandTokens() {
+  const colors = collectColors($layers.get(), $background.get());
+  if (!colors.length) {
+    toast('No colours to export yet', 'info');
+    return;
+  }
+  const json = JSON.stringify(buildTokens(colors, $iconName.get()), null, 2);
+  const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${safeName($iconName.get())}.tokens.json`;
+  a.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  const weakest = weakestTextContrast(colors);
+  toast(
+    `Exported ${colors.length} colour${colors.length === 1 ? '' : 's'}${weakest === null ? '' : ` · weakest best-case text contrast ${weakest.toFixed(1)}:1`}`,
+    'success',
+  );
+}
+
+function showProjectStats() {
+  const s = projectStats($layers.get());
+  if (!s.total) {
+    toast('The project is empty', 'info');
+    return;
+  }
+  toast(
+    `${s.total} items: ${s.artwork} artwork, ${s.fillOnly} fill-only, ${s.groups} groups · ${s.glass} glass · ${s.locked} locked · ${s.hidden} hidden · ${s.transformed} rotated or flipped`,
+    'info',
+  );
 }

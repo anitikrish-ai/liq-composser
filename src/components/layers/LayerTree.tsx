@@ -25,6 +25,7 @@ import { $persistenceEnabled, $selectedLayerId, $selectedLayerIds, $showGrid, se
 import { clearPersistence } from '../../store/persistence';
 import { $fileDropZone, addImageFiles, imageFiles } from '../useFileDrop';
 import { LayerItem } from './LayerItem';
+import { matchingLayers } from './layerSearch';
 import { normalizeAngle, transformOf } from '../../engine/transform';
 import type { LayerLayout } from '../../types/index';
 import { ShapeLibrary } from './ShapeLibrary';
@@ -159,10 +160,14 @@ export function LayerTree() {
   const layers = useStore($layers);
   const selectedId = useStore($selectedLayerId);
   const listRef = useRef<HTMLDivElement>(null);
+  const [query, setQuery] = useState('');
   const fileZone = useStore($fileDropZone);
   const { dragId, target, onRowPointerDown } = useLayerDrag(listRef);
 
-  const rows = buildRows(layers);
+  // While searching, show matching layers flat. Reordering still uses the full tree.
+  const rows: Row[] = query.trim()
+    ? matchingLayers(layers, query).map((layer) => ({ kind: 'item' as const, layer, depth: layer.parentId ? 1 : 0 }))
+    : buildRows(layers);
 
   useEffect(() => {
     let pasteFallback = 0;
@@ -295,6 +300,21 @@ export function LayerTree() {
             <Plus size={16} />
           </button>
         </div>
+      </div>
+
+      <div className="layer-search">
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setQuery('');
+            e.stopPropagation();
+          }}
+          placeholder="Search layers"
+          aria-label="Search layers"
+          className="layer-search-input"
+        />
       </div>
 
       <div

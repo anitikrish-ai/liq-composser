@@ -170,3 +170,34 @@ export function TransformHandles({
     </>
   );
 }
+
+/** Dashed outline around a selected layer that is not the one being edited. */
+export function ArtOutline({ layer, iconSize }: { layer: Layer; iconSize: number }) {
+  const art = useArtSize(layer.blobUrl);
+  if (!layer.blobUrl || !art) return null;
+  const fraction = artFraction(art.w, art.h);
+  const halfW = (fraction.w * iconSize * layer.layout.scale) / 200;
+  const halfH = (fraction.h * iconSize * layer.layout.scale) / 200;
+  const center = {
+    x: iconSize * (0.5 + layer.layout.x / 100),
+    y: iconSize * (0.5 + layer.layout.y / 100),
+  };
+  const { corners } = handleGeometry(center, halfW, halfH, transformOf(layer.layout).rotation);
+  return (
+    <svg
+      aria-hidden="true"
+      width={iconSize}
+      height={iconSize}
+      style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 5, overflow: 'visible' }}
+    >
+      <polygon
+        points={corners.map((p) => `${p.x},${p.y}`).join(' ')}
+        fill="none"
+        stroke="#0a84ff"
+        strokeWidth={1}
+        strokeDasharray="4 3"
+        strokeOpacity={0.8}
+      />
+    </svg>
+  );
+}

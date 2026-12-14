@@ -3318,3 +3318,21 @@ details[open] > .glass-group-summary svg {
     border-radius: 50%;
     cursor: grab;
 }
+
+/* Layer search, above the layer list. */
+.layer-search {
+    padding: 0 8px 8px;
+}
+.layer-search-input {
+    width: 100%;
+    font-size: 12px;
+    padding: 5px 8px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: inherit;
+}
+.layer-search-input:focus {
+    outline: none;
+    border-color: #0a84ff;
+}

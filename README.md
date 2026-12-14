@@ -85,7 +85,12 @@ Highlights, refraction, translucency, blur and shadows follow the formulas and v
 - `⇧`-click or `⌘`/`Ctrl`-click layers in the list, or on the canvas, to build a multi-selection. Delete, duplicate, arrow-key nudging and lock then apply to every selected layer
 - `⇧H` / `⇧V` flip the selected artwork horizontally or vertically, and `⇧R` turns it 90° clockwise. The Composition inspector sets an exact rotation (−180° to 180°) and the flips
 - On canvas, the selected artwork has corner handles to resize and a stalk handle to rotate. Hold `⇧` while rotating to snap to 15°
-- Export WebP (`1024`) from the export menu or the command palette. Browsers that can't encode WebP fall back to an error message rather than a PNG saved under a `.webp` name
+- Export WebP (`1024`) from the export menu or the command palette.
+- Layer search: the search box above the layer list filters by name. Press Escape to clear it. Reordering still uses the full tree
+- Glass presets (Clear, Frosted, Dark, Layered, Chromatic) in the command palette, under "Glass preset". They apply to the selected layers and are starting points, not Apple's materials. "Save selected layer glass as preset" keeps a layer's glass for reuse in this browser
+- Colour tokens: "Export colour tokens" writes a W3C-style `.tokens.json` of every colour in the document, with OKLCH values and WCAG contrast against white and black
+- Project statistics: a summary of layers, glass, locked, hidden and rotated items
+- Selected layers that aren't being edited show a dashed outline, so a multi-selection is visible on canvas Browsers that can't encode WebP fall back to an error message rather than a PNG saved under a `.webp` name
 
 ## Tests
 
