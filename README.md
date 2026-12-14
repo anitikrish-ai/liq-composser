@@ -83,11 +83,14 @@ Highlights, refraction, translucency, blur and shadows follow the formulas and v
 - `⌥⌘G` toggle the icon grid
 - `⇧⌘L` lock or unlock the selected layers. A locked layer can't be moved, nudged, deleted or cut on canvas, and clicks pass through it
 - `⇧`-click or `⌘`/`Ctrl`-click layers in the list, or on the canvas, to build a multi-selection. Delete, duplicate, arrow-key nudging and lock then apply to every selected layer
+- `⇧H` / `⇧V` flip the selected artwork horizontally or vertically, and `⇧R` turns it 90° clockwise. The Composition inspector sets an exact rotation (−180° to 180°) and the flips
+- On canvas, the selected artwork has corner handles to resize and a stalk handle to rotate. Hold `⇧` while rotating to snap to 15°
+- Export WebP (`1024`) from the export menu or the command palette. Browsers that can't encode WebP fall back to an error message rather than a PNG saved under a `.webp` name
 
 ## Tests
 
 ```sh
-npm test         # store tests for selection, locking, removal, nudging and history
+npm test         # selection, locking, removal, nudging, history, rotation/flip and transform maths
 ```
 
 See `docs/UPGRADE_PLAN.md` for the audit, what is implemented, and the remaining phases.

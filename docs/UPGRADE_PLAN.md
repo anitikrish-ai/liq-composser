@@ -1,113 +1,127 @@
 # Liquid Composer Studio upgrade: plan and status
 
-This document records the audit of the existing codebase, what has been
-implemented against the studio brief, and what remains. It is the starting
-point for each new working session.
+This document records the codebase audit, what has been implemented against the
+studio brief, and what remains. Start each session by reading it.
 
 ## 1. Audit of the existing codebase
 
 The app is a Vite, React 19, Tailwind and Nanostores project with an Electron
-wrapper. The glass renderer is WebGL2 (`src/engine/LiquidGlass.ts` and the
-GLSL in `src/engine/shaders/`), and `src/engine/IconRenderer.ts` composes
-layers. Baseline before this upgrade: `tsc` clean, production build clean, no
-test runner.
+wrapper. The glass renderer is WebGL2 (`src/engine/LiquidGlass.ts` and the GLSL
+in `src/engine/shaders/`). `src/engine/IconRenderer.ts` composes layers, and
+`src/engine/IconDocument.ts` reads and writes Icon Composer `.icon` documents.
+Baseline before this upgrade: `tsc` clean, production build clean, no tests.
 
-### Already implemented
+### Already implemented before this upgrade
 
-- Layer tree with groups (one level), drag reordering, inline rename, duplicate,
+- Layer tree with one level of groups, drag reordering, inline rename, duplicate,
   arrange, visibility, undo and redo with coalescing (`src/store/iconStore.ts`).
 - Autosave to localStorage and IndexedDB, with versioned migration
   (`src/store/persistence.ts`).
 - `.lcomp` project files: a ZIP holding `project.json` and original artwork
   (`src/engine/ProjectFile.ts`).
-- Command palette, keyboard shortcut registry and shortcut overlay
-  (`src/store/actions.ts`, `src/components/ui/CommandPalette.tsx`).
-- Device preview at real sizes in light and dark, with the four appearances
-  (`src/components/preview/DevicePreview.tsx`).
+- Command palette, shortcut registry and shortcut overlay (`src/store/actions.ts`).
+- Device preview for iOS, at real sizes, in light and dark, with the four
+  appearances (`src/components/preview/DevicePreview.tsx`).
 - Export: PNG at 256 to 4096 px, JPEG, ICO, `.icon` documents, appearance ZIPs,
-  Web/PWA and Android launcher bundles (`src/engine/IconRenderer.ts`,
-  `src/engine/exportBundles.ts`).
-- Eyedropper where the browser supports it (`src/components/ui/ColorPicker.tsx`).
+  and Web/PWA and Android launcher bundles.
+- Eyedropper where the browser supports it.
 - Agent API, CLI and MCP server (`src/agent/`, `scripts/agent/`, `api/mcp.ts`).
 
-### Gaps against the brief
+### Gaps against the brief (state after this session)
 
-| Brief section | Current state |
+| Brief section | Status |
 | --- | --- |
-| 1. Editor | Single selection was the only mode before this session (multi-selection is now in place, see section 2). No rotate, flip or resize handles. Snapping targets the icon centre only. Zoom is stepped and there is no pinch or touch handling. No rulers, user guides or artboards. |
-| 2. Glass engine | Refraction, aberration, blur, frostiness, shadows and highlights exist. `fresnel` and `glare` are declared in `src/types/index.ts` but never read, so they are dead config. No environment reflection, no thickness model, no roughness control separate from frostiness. |
-| 3. Vector studio | Shape library offers basic shapes (rectangle, circle, triangle, star and similar). No Bézier paths, node editing, boolean operations, path outlining, or compound paths. |
-| 4. Typography | No text layers. |
-| 5. Image tools | Raster import works. No per-layer adjustments (brightness, contrast, hue, temperature, sharpening), no background removal, no masking, no tracing. |
-| 6. Icon platforms | Only iOS and watchOS design targets (`src/engine/platforms.ts`). Android, Windows, favicon and PWA are export-only. |
-| 7. Export | No SVG, WebP or PDF output, no batch export, no naming templates, no export presets, no export preview before saving. |
+| 1. Editor | Multi-select, locking, rotate, flip and corner resize now exist. Not yet: group-level resize handles, multi-selection outlines, rulers, user guides, artboards, infinite canvas, pinch zoom, smart alignment guides, copy and paste of several layers, and multi-layer transforms. |
+| 2. Glass engine | Refraction, aberration, blur, frostiness, shadows and highlights exist. `fresnel` and `glare` in `src/types/index.ts` are still declared and never read. Not yet: environment reflection, thickness model, separate roughness, material presets beyond the four appearances. The shader cannot be checked without a GPU here. |
+| 3. Vector studio | Not started. The shape library offers basic shapes only. No Bézier paths, node editing, boolean operations, path outlining or compound paths. |
+| 4. Typography | Not started. |
+| 5. Image tools | Raster import works. Not yet: per-layer adjustments, background removal, masking, tracing. |
+| 6. Icon platforms | iOS and watchOS only. Android, Windows, favicon and PWA are export-only. |
+| 7. Export | PNG, JPEG, ICO, WebP and `.icon` exist. Not yet: SVG and PDF output, batch export with naming templates, export presets, pre-save preview of every asset. |
 | 8. Brand workspace | Not started. |
 | 9. Asset library | Not started. Shape presets only. |
-| 10. Preview lab | Device preview exists for iOS. Android, Windows, macOS Dock, browser tab and PWA previews are not implemented. |
-| 11. UI | Not reviewed in this pass. Resizable panels, collapsible sidebars and theme support still need checking against the brief. |
-| 12. Browser-first | Electron is required for native file dialogs only. Core features run in the browser. No touch gestures beyond pointer events. |
-| 13. Performance | No workers. No tests existed before this upgrade. |
-| 14. Projects | `.lcomp` version is 1. Adding platforms or artboards needs a version bump with migration. |
+| 10. Preview lab | iOS device preview only. Android, Windows, Dock, browser-tab and PWA previews are not started. |
+| 11. Interface | Not reviewed in this pass. |
+| 12. Browser-first | Core features run in the browser. Touch: pointer events only, no pinch. |
+| 13. Performance | Tests now exist. No workers, no context-loss tests. |
+| 14. Projects | Still `.lcomp` version 1. New fields are optional, so older files still open. Vector and text layers will need a version bump with migration. |
 
 ## 2. Implemented in this session
 
-### Selection and layer locking (Phase 2, partial)
+### Selection and layer locking
 
-- `Layer.locked` (optional). Older files and autosave data without the field
-  behave as unlocked. The flag round-trips through autosave and `.lcomp` files
-  because both spread the layer object.
-- `$selectedLayerIds` holds the full selection. `$selectedLayerId` remains the
-  primary layer, which the inspector edits. `selectLayer` sets both, so
-  existing callers are unaffected.
+- `Layer.locked` is optional. Older files and autosave data without it behave as
+  unlocked. The flag round-trips through autosave and `.lcomp` because both spread
+  the layer object.
+- `$selectedLayerIds` holds the whole selection. `$selectedLayerId` stays the
+  primary layer, which the inspector edits.
 - Shift, ⌘ or Ctrl-click in the layer list or on canvas adds or removes a layer.
   Dragging a multi-selection moves every layer by the primary's offset, and
   snapping is decided by the primary.
-- Delete, nudge (arrow keys), duplicate and lock act on the whole selection.
-  Arrange, style copy and paste, and the inspector act on the primary layer.
-- A locked layer, or any layer inside a locked group, cannot be moved, nudged,
-  deleted or cut. It is skipped by canvas hit testing, so clicks fall through to
-  the layer beneath, and it can still be selected from the layer list.
-- Duplicating a locked layer produces an unlocked copy.
-- Undo and redo cover lock toggles and multi-layer nudges. A multi-layer nudge is
-  one undo step.
+- Delete, nudge, duplicate and lock act on the whole selection. Arrange, style
+  copy and paste, and the inspector act on the primary layer.
+- A locked layer, or any layer in a locked group, can't be moved, nudged,
+  deleted, cut, flipped or rotated. Canvas hit testing skips it, so clicks pass
+  through, and it can still be selected from the list.
+- Duplicating a locked layer makes an unlocked copy. ⇧⌘L toggles the lock.
 
-Tests live in `src/store/__tests__/layers.test.ts`: 25 tests covering selection,
-locking, lock-aware removal and nudging, duplicate and cut, and undo. Run them
-with `npm test`.
+### Rotation, flip and resize
 
-## 3. Remaining work, in order
+- `LayerLayout` gained optional `rotation` (degrees, clockwise), `flipX` and
+  `flipY`. Missing values mean no transform. The agent recipe schema accepts them.
+- `src/engine/transform.ts` holds the pure maths: angle normalisation, the
+  renderer's rotated bounds, handle geometry, pointer-driven scale and rotation,
+  and the CSS transform for the selection outline. Its order matches the canvas
+  transform stack.
+- The renderer applies rotation and flip to the artwork in `buildContentCanvas`.
+  Shadows, bevels and glass use the artwork, so they follow. The glass bounds use
+  the rotated box. The shadow cache key includes the transform.
+- Hit testing applies the same transform, so clicks land on a rotated layer.
+- The selection outline uses the same transform.
+- The selected artwork shows corner handles (resize) and a stalk handle (rotate).
+  ⇧ snaps rotation to 15°. Drags listen on the window, so the pointer can leave.
+- Inspector: rotation field (−180° to 180°) and Flip H and Flip V toggles.
+- Shortcuts: ⇧H, ⇧V and ⇧R. Palette commands: flip, rotate 90°, reset.
+- A fill-only layer (no artwork) is not rotated, because it has no artwork to turn.
+- Rotation and flip do not appear in `.icon` documents, and the app says so when
+  exporting one. `.lcomp` projects keep them. Whether Icon Composer can represent
+  them is still open; this export does not write them.
 
-1. **Transforms (Phase 2).** Resize, rotate and flip handles on canvas. This
-   needs a `rotation` and `flipped` field on `LayerLayout`, and the renderer and
-   the `.icon` writer must be checked, because Icon Composer's format may not
-   represent rotation. Requires a project format version bump.
-2. **Multi-selection visuals.** Outlines for every selected layer, not just the
-   primary. Copy and paste of multiple layers. An inspector summary when several
-   layers are selected.
-3. **Vector tools and typography (Phase 3).** Path layers with Bézier data,
-   boolean operations, text layers. Path and text data need schema changes and a
-   version bump.
-4. **Image tools (Phase 3).** Per-layer adjustments in a worker or shader.
-   Background removal needs a model decision: model size and whether it ships
-   with the app or downloads on demand.
-5. **Glass engine (Phase 4).** Make `fresnel` and `glare` real, or remove them.
-   Add an environment-reflection term and a thickness model. Test presets
-   (clear, dark, tinted, frosted, layered) against the shader output.
-6. **Platforms and previews (Phase 5).** Android, Windows and favicon artboards
-   with real dimensions and masks. Previews for each.
-7. **Export center and brand workspace (Phase 6).** SVG and WebP output, batch
-   export, naming templates, presets, export preview. Brand palettes and
-   accessibility checks.
-8. **Mobile, PWA and performance (Phase 7).** Touch gestures, pinch zoom, WebGL
-   context-loss handling checks.
-9. **Tests and hardening (Phase 8).** Browser-level tests for canvas interaction.
+### Export
 
-## 4. Verification status
+- WebP joins PNG and JPEG in the export menu and the palette, at 1024 px. The
+  export checks the returned MIME type, because some browsers silently return
+  PNG for WebP. In that case it shows an error instead of saving a PNG named
+  `.webp`.
+
+## 3. Verification
 
 - `npx tsc --noEmit`: passes.
-- `npm test`: 25 tests pass.
-- `npx vite build`: passes. The existing chunk-size warning is unchanged.
-- Canvas and layer-list interaction has been checked by code review and type
-  checks only. No browser was available in the build environment, so the
-  pointer behaviour has not been exercised in a running browser. This should be
-  the first check in the next session.
+- `npm test`: 47 tests pass across the store (selection, locking, removal,
+  nudging, duplicate, cut, bulk lock, rotation and flip, undo) and the transform
+  maths.
+- `npm run build`: passes. The existing chunk-size warning is unchanged.
+- Not verified: anything visual or interactive. No browser or GPU was available,
+  so the renderer output for rotated and flipped artwork, the canvas handles, the
+  hit-testing, and the glass shader are unchecked. Check these first in a browser.
+
+## 4. Remaining work, in priority order
+
+1. Browser check of section 2 (handles, rotated shading, hit testing, WebP). Fix
+   anything found. Add a Playwright test for the canvas once a browser can run.
+2. Multi-selection visuals: outlines for every selected layer, multi-layer copy
+   and paste, and an inspector summary for multiple layers.
+3. Glass engine: implement `fresnel` and `glare` in the shader, or remove them from
+   the types. Add the environment-reflection term and the material presets.
+4. Platforms and previews: Android, Windows and favicon artboards with real
+   dimensions and masks, and a preview for each.
+5. Export center: SVG and PDF output, batch export, naming templates and presets,
+   and a pre-save preview of every asset.
+6. Vector tools and typography: Bézier path layers, boolean operations, text
+   layers. These change the layer schema, so they need a `.lcomp` version bump and
+   migration.
+7. Image tools: per-layer adjustments in a worker or shader, background removal
+   (model size and delivery to be decided), masking, tracing.
+8. Brand workspace and asset library.
+9. Touch: pinch zoom and two-finger pan on the canvas. Zoom is currently stepped.
+10. Interface review: resizable panels, collapsible sidebars, theme support.

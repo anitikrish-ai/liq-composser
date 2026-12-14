@@ -53,6 +53,9 @@ const Layout = z.strictObject({
   x: z.number().min(-512).max(512).describe('% of the icon size from the center, + = right'),
   y: z.number().min(-512).max(512).describe('% of the icon size from the center, + = down'),
   scale: z.number().min(1).max(400).describe('% of the icon size'),
+  rotation: z.number().min(-180).max(180).describe('Degrees, clockwise on screen; 0 when omitted'),
+  flipX: z.boolean().describe('Mirror the artwork left to right'),
+  flipY: z.boolean().describe('Mirror the artwork top to bottom'),
 } satisfies Record<keyof LayerLayout, z.ZodType>).partial();
 
 const Fill = z.discriminatedUnion('type', [

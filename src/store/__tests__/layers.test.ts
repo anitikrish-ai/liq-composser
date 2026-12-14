@@ -10,6 +10,7 @@ import {
   nudgeLayers,
   toggleLayerLock,
   setLayersLocked,
+  setLayersTransform,
   topLevelIds,
   lockedLayerIds,
   isLayerLocked,
@@ -260,5 +261,41 @@ describe('bulk lock and top-level selection', () => {
     setDocument([group('g'), layer('child', {}, 'g'), layer('solo')]);
     expect(topLevelIds(['g', 'child', 'solo'])).toEqual(['g', 'solo']);
     expect(topLevelIds(['child', 'solo'])).toEqual(['child', 'solo']);
+  });
+});
+
+describe('rotation and flip on artwork layers', () => {
+  const art = (id: string, extra: Partial<Layer> = {}) =>
+    layer(id, { blobUrl: `blob:${id}`, ...extra });
+
+  it('rotates and flips artwork and reports how many changed', () => {
+    setDocument([art('a'), art('b')]);
+    expect(setLayersTransform(['a', 'b'], (l) => ({ rotation: (l.rotation ?? 0) + 90, flipX: true }))).toBe(2);
+    expect(byId('a')!.platformLayouts?.ios?.rotation).toBe(90);
+    expect(byId('a')!.platformLayouts?.ios?.flipX).toBe(true);
+  });
+
+  it('turns twice to 180 degrees when the change reads the current rotation', () => {
+    setDocument([art('a')]);
+    setLayersTransform(['a'], (l) => ({ rotation: (l.rotation ?? 0) + 90 }));
+    setLayersTransform(['a'], (l) => ({ rotation: (l.rotation ?? 0) + 90 }));
+    expect(byId('a')!.platformLayouts?.ios?.rotation).toBe(180);
+  });
+
+  it('skips groups, fill-only layers and locked layers', () => {
+    setDocument([group('g'), layer('fill'), art('locked', { locked: true }), art('ok')]);
+    expect(setLayersTransform(['g', 'fill', 'locked', 'ok'], () => ({ flipY: true }))).toBe(1);
+    expect(byId('ok')!.platformLayouts?.ios?.flipY).toBe(true);
+    expect(byId('locked')!.platformLayouts?.ios?.flipY).toBeUndefined();
+    expect(byId('fill')!.platformLayouts?.ios?.flipY).toBeUndefined();
+  });
+
+  it('is one undo step for a multi-layer flip', async () => {
+    setDocument([art('a'), art('b')]);
+    setLayersTransform(['a', 'b'], () => ({ flipX: true }));
+    await tick();
+    undo();
+    expect(byId('a')!.platformLayouts?.ios?.flipX).toBeUndefined();
+    expect(byId('b')!.platformLayouts?.ios?.flipX).toBeUndefined();
   });
 });

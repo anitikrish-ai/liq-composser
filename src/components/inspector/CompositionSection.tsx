@@ -3,6 +3,7 @@ import { useStore } from "@nanostores/react";
 import { $layers, updateLayer } from "../../store/iconStore";
 import { $selectedLayerId, $iconPlatform } from "../../store/uiStore";
 import { platformLayout, platformProfile } from "../../engine/platforms";
+import { normalizeAngle, transformOf } from "../../engine/transform";
 import { NumberInput } from "../ui/NumberInput";
 import { Toggle } from "../ui/Toggle";
 import { Slider } from "../ui/Slider";
@@ -126,6 +127,54 @@ export function CompositionSection() {
                                 unit="%"
                             />
                         </div>
+
+                        {layer.blobUrl && (
+                            <div className="space-y-2">
+                                <span className="text-xs text-[#a1a1aa]">
+                                    Rotation and flip
+                                </span>
+                                <div className="grid grid-cols-3 gap-2">
+                                    <NumberInput
+                                        ariaLabel="Rotation"
+                                        className="min-w-0 col-span-1"
+                                        value={transformOf(layout).rotation}
+                                        onChange={v =>
+                                            updateLayer(layer.id, {
+                                                layout: { ...layout, rotation: normalizeAngle(v) },
+                                            })
+                                        }
+                                        min={-180}
+                                        max={180}
+                                        step={1}
+                                        unit="°"
+                                    />
+                                    <button
+                                        type="button"
+                                        aria-pressed={!!layout.flipX}
+                                        onClick={() =>
+                                            updateLayer(layer.id, {
+                                                layout: { ...layout, flipX: !layout.flipX },
+                                            })
+                                        }
+                                        className="text-xs text-[#ebebf5] bg-white/[0.06] px-2 py-1 rounded border border-white/[0.08] aria-pressed:bg-[#0a84ff]/30 aria-pressed:border-[#0a84ff]"
+                                    >
+                                        Flip H
+                                    </button>
+                                    <button
+                                        type="button"
+                                        aria-pressed={!!layout.flipY}
+                                        onClick={() =>
+                                            updateLayer(layer.id, {
+                                                layout: { ...layout, flipY: !layout.flipY },
+                                            })
+                                        }
+                                        className="text-xs text-[#ebebf5] bg-white/[0.06] px-2 py-1 rounded border border-white/[0.08] aria-pressed:bg-[#0a84ff]/30 aria-pressed:border-[#0a84ff]"
+                                    >
+                                        Flip V
+                                    </button>
+                                </div>
+                            </div>
+                        )}
                     </>
                 )}
             </div>

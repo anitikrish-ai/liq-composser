@@ -107,6 +107,11 @@ export interface LayerLayout {
     x: number;
     y: number;
     scale: number;
+    /** Degrees, clockwise on screen. Missing means 0. */
+    rotation?: number;
+    /** Missing means false. */
+    flipX?: boolean;
+    flipY?: boolean;
 }
 
 /** A shared icon can be positioned independently for each Apple platform. */

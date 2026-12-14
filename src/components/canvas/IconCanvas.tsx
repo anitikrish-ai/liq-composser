@@ -51,8 +51,10 @@ import { toast } from "../../store/toastStore";
 import { $fileDropZone } from "../useFileDrop";
 import { BottomBar } from "../layout/BottomBar";
 import { GridFour, CircleHalf } from "@phosphor-icons/react";
-import type { Layer } from "../../types/index";
+import type { Layer, LayerLayout } from "../../types/index";
 import { layersForPlatform, platformProfile } from "../../engine/platforms";
+import { cssTransform, transformOf } from "../../engine/transform";
+import { TransformHandles } from "./TransformHandles";
 
 const ICON_BASE_SIZE = 750; // px at 100% zoom
 
@@ -129,9 +131,9 @@ function loadHitImage(url: string): Promise<HTMLImageElement> {
 
 async function getHitMask(
     url: string,
-    layout: { x: number; y: number; scale: number },
+    layout: LayerLayout,
 ): Promise<Uint8ClampedArray> {
-    const key = `${url}:${layout.x}:${layout.y}:${layout.scale}`;
+    const key = `${url}:${layout.x}:${layout.y}:${layout.scale}:${JSON.stringify(transformOf(layout))}`;
     const cached = hitMasks.get(key);
     if (cached) return cached;
     const img = await loadHitImage(url);
@@ -147,8 +149,10 @@ async function getHitMask(
     const scale = layout.scale / 100;
     const tx = layout.x / 100;
     const ty = layout.y / 100;
+    const t = transformOf(layout);
     ox.translate(sz / 2 + tx * sz, sz / 2 + ty * sz);
-    ox.scale(scale, scale);
+    ox.rotate((t.rotation * Math.PI) / 180);
+    ox.scale(scale * (t.flipX ? -1 : 1), scale * (t.flipY ? -1 : 1));
     ox.translate(-sz / 2, -sz / 2);
     const iw = img.naturalWidth,
         ih = img.naturalHeight;
@@ -175,6 +179,14 @@ function editableCandidates(layers: Layer[]): Layer[] {
                 !locked.has(l.id),
         )
         .sort((a, b) => b.order - a.order);
+}
+
+/** The selected layer if it can be transformed on canvas: visible artwork that is not locked. */
+function handleTargetFor(layers: Layer[], selectedId: string | null): Layer | null {
+    if (!selectedId) return null;
+    const layer = layers.find(l => l.id === selectedId);
+    if (!layer || !layer.blobUrl || layer.type === "group" || !layer.visible) return null;
+    return lockedLayerIds(layers).has(layer.id) ? null : layer;
 }
 
 export function IconCanvas() {
@@ -430,7 +442,7 @@ export function IconCanvas() {
                     ? "zip"
                     : options.format === "jpeg"
                       ? "jpg"
-                      : "png";
+                      : options.format;
             const url = URL.createObjectURL(blob);
             const a = document.createElement("a");
             a.href = url;
@@ -460,7 +472,7 @@ export function IconCanvas() {
         async (
             layer: {
                 blobUrl?: string;
-                layout: { x: number; y: number; scale: number };
+                layout: LayerLayout;
             },
             nx: number,
             ny: number,
@@ -647,7 +659,7 @@ export function IconCanvas() {
             if (outlineImgRef.current) {
                 const layer = effectiveLayers.find(l => l.id === ds.layerId);
                 const scale = layer?.layout.scale ?? 100;
-                outlineImgRef.current.style.transform = `translate(${(newX / 100) * iconSize}px, ${(newY / 100) * iconSize}px) scale(${scale / 100})`;
+                outlineImgRef.current.style.transform = cssTransform({ ...(layer?.layout ?? { x: 0, y: 0, scale: 100 }), x: newX, y: newY }, iconSize);
             }
 
             if (!ds.rafId) {
@@ -770,6 +782,11 @@ export function IconCanvas() {
                 onPointerLeave={() => {
                     if (!dragState.current) $hoveredLayerId.set(null);
                 }}>
+                <TransformHandles
+                    layer={handleTargetFor(effectiveLayers, selectedLayerId)}
+                    iconSize={iconSize}
+                    areaRef={iconAreaRef}
+                />
                 <canvas
                     ref={transitionCanvasRef}
                     width={renderSize}
@@ -899,7 +916,7 @@ export function IconCanvas() {
                                     pointerEvents: "none",
                                     zIndex: 2,
                                     opacity: outlineLayer.opacity / 100,
-                                    transform: `translate(${(outlineLayer.layout.x / 100) * iconSize}px, ${(outlineLayer.layout.y / 100) * iconSize}px) scale(${outlineLayer.layout.scale / 100})`,
+                                    transform: cssTransform(outlineLayer.layout, iconSize),
                                 }}
                             />
                         </>

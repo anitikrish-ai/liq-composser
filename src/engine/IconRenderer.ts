@@ -1,3 +1,4 @@
+import { IDENTITY_TRANSFORM, rotatedBounds, transformOf } from "./transform";
 import { zipSync } from "fflate";
 import type {
     RenderContext,
@@ -178,7 +179,7 @@ function layerShadow(
         frame.y + frame.h <= size;
     const dx = inside ? Math.round((layer.layout.x / 100) * size) : 0;
     const dy = inside ? Math.round((layer.layout.y / 100) * size) : 0;
-    const key = `${size}:${tintKey}:${layer.layout.scale}:${inside ? "" : `${layer.layout.x}:${layer.layout.y}`}`;
+    const key = `${size}:${tintKey}:${layer.layout.scale}:${inside ? "" : `${layer.layout.x}:${layer.layout.y}`}:${JSON.stringify(transformOf(layer.layout))}`;
 
     let entry = shadowCache.get(layer.id);
     if (entry?.key !== key) {
@@ -830,19 +831,21 @@ async function buildContentCanvas(
     const scale = layout.scale / 100;
     const offsetX = (layout.x / 100) * size;
     const offsetY = (layout.y / 100) * size;
-    const place = (x: number, y: number, w: number, h: number): Frame => ({
-        x: size / 2 + offsetX + (x - size / 2) * scale,
-        y: size / 2 + offsetY + (y - size / 2) * scale,
-        w: w * scale,
-        h: h * scale,
-    });
+    // Rotation and flip belong to the artwork. A fill-only layer has none.
+    const t = layer.blobUrl ? transformOf(layout) : IDENTITY_TRANSFORM;
+    const place = (x: number, y: number, w: number, h: number): Frame => {
+        const cx = size / 2 + offsetX + (x + w / 2 - size / 2) * scale;
+        const cy = size / 2 + offsetY + (y + h / 2 - size / 2) * scale;
+        return rotatedBounds(cx, cy, w * scale, h * scale, t.rotation);
+    };
     let frame = place(0, 0, size, size);
 
     const { canvas, ctx } = getScratchCanvas("layer-content", size);
 
     ctx.save();
     ctx.translate(size / 2 + offsetX, size / 2 + offsetY);
-    ctx.scale(scale, scale);
+    ctx.rotate((t.rotation * Math.PI) / 180);
+    ctx.scale(scale * (t.flipX ? -1 : 1), scale * (t.flipY ? -1 : 1));
     ctx.translate(-size / 2, -size / 2);
 
     if (layer.blobUrl) {
@@ -1725,7 +1728,7 @@ function getFeatherMask(size: number, circle = false): HTMLCanvasElement {
     return mask;
 }
 
-export type ExportFormat = "png" | "jpeg";
+export type ExportFormat = "png" | "jpeg" | "webp";
 export interface ExportOptions {
     format: ExportFormat;
     size: number;
@@ -1816,7 +1819,9 @@ function canvasToBlob(
         canvas.toBlob(
             blob =>
                 blob
-                    ? resolve(blob)
+                    ? format === "webp" && blob.type !== "image/webp"
+                        ? reject(new Error("WebP export is not supported in this browser. Choose PNG instead."))
+                        : resolve(blob)
                     : reject(new Error(`Export failed for image/${format}`)),
             `image/${format}`,
             EXPORT_QUALITY,

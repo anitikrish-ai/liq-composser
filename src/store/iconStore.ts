@@ -1,4 +1,5 @@
 import { atom, batch, computed } from "nanostores";
+import { platformLayout } from "../engine/platforms";
 import {
     $selectedLayerId,
     $selectedLayerIds,
@@ -14,6 +15,7 @@ import type {
     LiquidGlassConfig,
     FillConfig,
     IconDocument,
+    LayerLayout,
 } from "../types/index";
 
 function generateId(): string {
@@ -296,6 +298,28 @@ export function topLevelIds(ids: string[]): string[] {
         }
         return true;
     });
+}
+
+/**
+ * Rotate or flip artwork layers. `change` receives each layer's current
+ * platform layout and returns the fields to set. Groups and fill-only layers are
+ * skipped, and so are locked layers. Returns how many layers changed.
+ */
+export function setLayersTransform(
+    ids: string[],
+    change: (layout: LayerLayout) => Partial<LayerLayout>,
+): number {
+    const platform = $iconPlatform.get();
+    const locked = lockedLayerIds($layers.get());
+    let changed = 0;
+    for (const id of new Set(ids)) {
+        const layer = $layers.get().find(l => l.id === id);
+        if (!layer || layer.type === "group" || !layer.blobUrl || locked.has(id)) continue;
+        const base = platformLayout(layer, platform);
+        updateLayer(id, { layout: { ...base, ...change(base) } });
+        changed++;
+    }
+    return changed;
 }
 
 /** Flip a layer's lock. Locks are part of the document, so the change is undoable. */

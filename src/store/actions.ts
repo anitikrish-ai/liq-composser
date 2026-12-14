@@ -1,3 +1,4 @@
+import { normalizeAngle, transformOf, isTransformed } from '../engine/transform';
 import {
   $layers,
   $background,
@@ -11,6 +12,7 @@ import {
   removeLayer,
   removeLayers,
   setLayersLocked,
+  setLayersTransform,
   topLevelIds,
   redo,
   resetDocument,
@@ -81,6 +83,9 @@ const exportAs = (detail: ExportOptions): void => {
 export async function exportDotIcon() {
   try {
     const blob = await exportIconDocument($iconName.get(), $layers.get(), $background.get());
+    if ($layers.get().some((l) => l.blobUrl && isTransformed(l.layout))) {
+      toast('Rotation and flip are not in .icon documents. Save a .lcomp project to keep them.', 'info');
+    }
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -197,6 +202,7 @@ export const COMMANDS: Command[] = [
   { id: 'export.png2k', title: 'Export PNG · 2K', group: 'Export', run: () => exportAs({ format: 'png', size: 2048 }) },
   { id: 'export.png512', title: 'Export PNG · 512', group: 'Export', run: () => exportAs({ format: 'png', size: 512 }) },
   { id: 'export.jpeg', title: 'Export JPEG · 1024', group: 'Export', run: () => exportAs({ format: 'jpeg', size: 1024 }) },
+  { id: 'export.webp', title: 'Export WebP · 1024', group: 'Export', keywords: 'webp image', run: () => exportAs({ format: 'webp', size: 1024 }) },
   { id: 'export.bare', title: 'Export PNG without background', group: 'Export', keywords: 'chiclet transparent', run: () => exportAs({ format: 'png', size: 1024, bare: true }) },
   { id: 'export.all', title: 'Export all appearances (ZIP)', group: 'Export', run: () => exportAs({ format: 'png', size: 1024, allModes: true }) },
   { id: 'export.apple', title: 'Export Apple platform set (ZIP)', group: 'Export', run: () => exportAs({ format: 'png', size: 1024, platforms: true }) },
@@ -246,6 +252,10 @@ export const COMMANDS: Command[] = [
       setLayersLocked(ids, anyUnlocked);
     },
   },
+  { id: 'layer.flipH', title: 'Flip layer horizontally', group: 'Layer', keywords: 'mirror', enabled: hasSelection, run: () => void setLayersTransform(selectedIds(), (l) => ({ flipX: !l.flipX })) },
+  { id: 'layer.flipV', title: 'Flip layer vertically', group: 'Layer', keywords: 'mirror', enabled: hasSelection, run: () => void setLayersTransform(selectedIds(), (l) => ({ flipY: !l.flipY })) },
+  { id: 'layer.rotate90', title: 'Rotate layer 90° clockwise', group: 'Layer', keywords: 'turn', enabled: hasSelection, run: () => void setLayersTransform(selectedIds(), (l) => ({ rotation: normalizeAngle(transformOf(l).rotation + 90) })) },
+  { id: 'layer.resetTransform', title: 'Reset layer rotation and flip', group: 'Layer', enabled: hasSelection, run: () => void setLayersTransform(selectedIds(), () => ({ rotation: 0, flipX: false, flipY: false })) },
   { id: 'layer.visibility', title: 'Show or hide layer', group: 'Layer', keywords: 'toggle visible', enabled: hasSelection, run: () => toggleLayerVisibility(selectedId()!) },
   { id: 'layer.front', title: 'Bring layer to front', group: 'Layer', enabled: hasSelection, run: () => arrangeLayer(selectedId()!, 'front') },
   { id: 'layer.forward', title: 'Bring layer forward', group: 'Layer', enabled: hasSelection, run: () => arrangeLayer(selectedId()!, 'forward') },

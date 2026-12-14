@@ -1,3 +1,4 @@
+import { isTransformed } from "./transform";
 import { zipSync, unzipSync, strToU8, strFromU8 } from "fflate";
 import type {
     Layer,
@@ -505,6 +506,9 @@ export async function exportIconDocument(
     const files: Record<string, Uint8Array> = {};
     const assets = new Map<string, { file: string; fit: number }>();
     const warnings = new Set<string>();
+    if (layers.some(l => l.blobUrl && isTransformed(l.layout))) {
+        warnings.add("rotation and flip are not written to .icon documents; .lcomp projects keep them");
+    }
 
     const addAsset = async (
         layer: Layer,

@@ -10,6 +10,7 @@ import {
   nudgeLayers,
   removeLayers,
   topLevelIds,
+  setLayersTransform,
   copyLayerStyle,
   pasteLayerStyle,
   copiedLayerMarker,
@@ -24,6 +25,8 @@ import { $persistenceEnabled, $selectedLayerId, $selectedLayerIds, $showGrid, se
 import { clearPersistence } from '../../store/persistence';
 import { $fileDropZone, addImageFiles, imageFiles } from '../useFileDrop';
 import { LayerItem } from './LayerItem';
+import { normalizeAngle, transformOf } from '../../engine/transform';
+import type { LayerLayout } from '../../types/index';
 import { ShapeLibrary } from './ShapeLibrary';
 import { useLayerDrag, LAYER_INDENT } from './useLayerDrag';
 import { Toggle } from '../ui/Toggle';
@@ -199,6 +202,18 @@ export function LayerTree() {
       // Delete, duplicate, nudge and lock act on the whole selection; arrange,
       // style and clipboard still act on the primary layer.
       const selectedIds = $selectedLayerIds.get().filter((id) => id !== CANVAS_SELECTION_ID);
+      // Shift+H, Shift+V flip; Shift+R turns 90°. Only artwork layers change.
+      if (!mod && !e.altKey && e.shiftKey && (key === 'h' || key === 'v' || key === 'r')) {
+        e.preventDefault();
+        const change: (l: LayerLayout) => Partial<LayerLayout> =
+          key === 'h'
+            ? (l) => ({ flipX: !l.flipX })
+            : key === 'v'
+              ? (l) => ({ flipY: !l.flipY })
+              : (l) => ({ rotation: normalizeAngle(transformOf(l).rotation + 90) });
+        setLayersTransform(selectedIds, change);
+        return;
+      }
       // ⇧⌘L (lock) is the "layer.lock" command, handled by installGlobalShortcuts.
       if (e.key === 'Delete' || e.key === 'Backspace') {
         e.preventDefault();

@@ -3295,3 +3295,26 @@ details[open] > .glass-group-summary svg {
         animation: none;
     }
 }
+
+/* Resize and rotate handles for the selected layer on canvas. */
+.layer-transform-handle {
+    position: absolute;
+    z-index: 7;
+    width: 12px;
+    height: 12px;
+    margin: 0;
+    padding: 0;
+    transform: translate(-50%, -50%);
+    border-radius: 3px;
+    background: #fff;
+    border: 1.5px solid #0a84ff;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25);
+    touch-action: none;
+    cursor: nwse-resize;
+}
+.layer-transform-rotate {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    cursor: grab;
+}

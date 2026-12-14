@@ -52,6 +52,7 @@ const EXPORT_OPTIONS: ExportOptions[] = [
     { format: "png", size: 256 },
     { format: "png", size: 192 },
     { format: "jpeg", size: 1024 },
+    { format: "webp", size: 1024 },
     { format: "png", size: 4096, bare: true },
     { format: "png", size: 2048, bare: true },
     { format: "png", size: 1024, bare: true },
@@ -63,6 +64,7 @@ const EXPORT_OPTIONS: ExportOptions[] = [
 const FORMAT_LABEL: Record<ExportOptions["format"], string> = {
     png: "PNG",
     jpeg: "JPEG",
+    webp: "WebP",
 };
 type ToolbarPopover = "background" | "light" | "zoom" | "platform" | "export";
 
