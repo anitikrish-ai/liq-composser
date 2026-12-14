@@ -104,6 +104,8 @@ npm run check    # production build (type-checks) and the full test suite
 
 See `docs/UPGRADE_PLAN.md` for the audit, what is implemented, and the remaining phases.
 
+> Deploying? See [DEPLOY.md](DEPLOY.md) to check that the new features are live.
+
 ## Getting started (Build for Web)
 
 Requires Node 20.19+ or 22.12+.

@@ -4,6 +4,8 @@ import { $layers, updateLayer } from "../../store/iconStore";
 import { $selectedLayerId, $iconPlatform } from "../../store/uiStore";
 import { platformLayout, platformProfile } from "../../engine/platforms";
 import { normalizeAngle, transformOf } from "../../engine/transform";
+import { removeLayerBackground } from "../../engine/backgroundRemover";
+import { BUILTIN_GLASS_PRESETS, applyGlassPreset } from "../../engine/glassPresets";
 import { NumberInput } from "../ui/NumberInput";
 import { Toggle } from "../ui/Toggle";
 import { Slider } from "../ui/Slider";
@@ -176,6 +178,40 @@ export function CompositionSection() {
                             </div>
                         )}
                     </>
+                )}
+                {!isGroup && layer.blobUrl && (
+                    <div className="space-y-2">
+                        <span className="text-xs text-[#a1a1aa]">Artwork tools</span>
+                        <button
+                            type="button"
+                            onClick={() => void removeLayerBackground(layer.id)}
+                            className="w-full text-xs text-[#ebebf5] bg-white/[0.06] px-2 py-1.5 rounded border border-white/[0.08] hover:bg-white/[0.1]"
+                        >
+                            Remove background
+                        </button>
+                        <p className="text-2xs text-[#636366]">
+                            Runs on this device. Nothing is uploaded. Works best on logos and flat backgrounds.
+                        </p>
+                    </div>
+                )}
+
+                {!isGroup && (
+                    <div className="space-y-2">
+                        <span className="text-xs text-[#a1a1aa]">Glass presets</span>
+                        <div className="grid grid-cols-3 gap-1.5">
+                            {BUILTIN_GLASS_PRESETS.map(preset => (
+                                <button
+                                    key={preset.id}
+                                    type="button"
+                                    title={preset.description}
+                                    onClick={() => void applyGlassPreset([layer.id], preset)}
+                                    className="text-xs text-[#ebebf5] bg-white/[0.06] px-2 py-1 rounded border border-white/[0.08] hover:bg-white/[0.1]"
+                                >
+                                    {preset.name}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
                 )}
             </div>
         </div>
