@@ -1218,6 +1218,7 @@ details[open] > .glass-group-summary svg {
 .layer-row:hover .layer-action,
 .layer-row:focus-within .layer-action,
 .layer-row[data-selected="true"] .layer-action,
+.layer-row[data-locked="true"] .layer-lock,
 .layer-row[data-visible="false"] .layer-visibility {
     opacity: 0.8;
 }

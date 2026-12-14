@@ -1,11 +1,12 @@
 import { useState, useRef, useEffect, useCallback, type PointerEvent as ReactPointerEvent } from 'react';
 import { useStore } from '@nanostores/react';
-import { $selectedLayerId, $hoveredLayerId, selectLayer, inspectLayer } from '../../store/uiStore';
+import { $selectedLayerId, $selectedLayerIds, $hoveredLayerId, selectLayer, inspectLayer, toggleLayerSelection, makePrimaryLayer } from '../../store/uiStore';
 import {
   $layers,
   removeLayer,
   duplicateLayer,
   toggleLayerVisibility,
+  toggleLayerLock,
   toggleGroupCollapsed,
   updateLayer,
   arrangeLayer,
@@ -18,7 +19,7 @@ import {
 } from '../../store/iconStore';
 import type { CSSProperties } from 'react';
 import type { FillConfig, Layer } from '../../types/index';
-import { CaretRight, Eye, EyeSlash, Stack, Image, Copy, X } from '@phosphor-icons/react';
+import { CaretRight, Eye, EyeSlash, Stack, Image, Copy, X, LockSimple, LockSimpleOpen } from '@phosphor-icons/react';
 import { LayerMenu, type MenuEntry } from './LayerMenu';
 import { LAYER_INDENT } from './useLayerDrag';
 
@@ -45,6 +46,7 @@ function menuEntries(layer: Layer, rename: () => void): MenuEntry[] {
   return [
     { label: 'Rename', onSelect: rename },
     { label: layer.visible ? 'Hide' : 'Show', onSelect: () => toggleLayerVisibility(layer.id) },
+    { label: layer.locked ? 'Unlock' : 'Lock', onSelect: () => toggleLayerLock(layer.id) },
     { label: 'Cut', separated: true, onSelect: () => { toClipboard(cutLayer(layer.id)); selectLayer(null); } },
     { label: 'Copy', onSelect: () => toClipboard(copyLayer(layer.id)) },
     { label: 'Paste', disabled: !copiedLayerMarker(), onSelect: () => { pasteLayers().catch(console.error); } },
@@ -56,7 +58,7 @@ function menuEntries(layer: Layer, rename: () => void): MenuEntry[] {
     { label: 'Send Backward', disabled: index >= siblings.length - 1, onSelect: () => arrangeLayer(layer.id, 'backward') },
     { label: 'Send to Back', disabled: index >= siblings.length - 1, onSelect: () => arrangeLayer(layer.id, 'back') },
     ...(layer.parentId ? [{ label: 'Select Parent', separated: true, onSelect: () => selectLayer(layer.parentId) }] : []),
-    { label: 'Delete', separated: true, danger: true, onSelect: () => { removeLayer(layer.id); selectLayer(null); } },
+    { label: 'Delete', separated: true, danger: true, onSelect: () => { removeLayer(layer.id); } },
   ];
 }
 
@@ -68,7 +70,9 @@ export function LayerItem({
   onPointerDown,
 }: LayerItemProps) {
   const selectedId = useStore($selectedLayerId);
-  const isSelected = selectedId === layer.id;
+  const selectedIds = useStore($selectedLayerIds);
+  const isSelected = selectedIds.includes(layer.id);
+  const isPrimary = selectedId === layer.id;
   const isGroup = layer.type === 'group';
 
   const [editing, setEditing] = useState(false);
@@ -107,11 +111,16 @@ export function LayerItem({
       onPointerDown={(e) => { if (!editing) onPointerDown?.(e, layer.id); }}
       onMouseEnter={() => $hoveredLayerId.set(layer.id)}
       onMouseLeave={() => $hoveredLayerId.set(null)}
-      onClick={() => !editing && inspectLayer(layer.id)}
+      onClick={(e) => {
+        if (editing) return;
+        // Shift, ⌘ or Ctrl adds the row to the selection; a plain click selects just it.
+        if (e.shiftKey || e.metaKey || e.ctrlKey) toggleLayerSelection(layer.id);
+        else inspectLayer(layer.id);
+      }}
       onContextMenu={(e) => {
         if (editing) return;
         e.preventDefault();
-        selectLayer(layer.id);
+        makePrimaryLayer(layer.id);
         setMenu({ x: e.clientX, y: e.clientY });
       }}
       tabIndex={0}
@@ -134,6 +143,8 @@ export function LayerItem({
         }
       }}
       data-selected={isSelected}
+      data-primary={isPrimary}
+      data-locked={!!layer.locked}
       data-visible={layer.visible}
       data-dragging={isDragging}
       data-drop-inside={isInsideTarget}
@@ -204,6 +215,16 @@ export function LayerItem({
         </button>
         <button
           type="button"
+          onClick={(e) => { e.stopPropagation(); toggleLayerLock(layer.id); }}
+          aria-label={layer.locked ? `Unlock ${layer.name}` : `Lock ${layer.name}`}
+          aria-pressed={!!layer.locked}
+          title={layer.locked ? 'Unlock layer' : 'Lock layer'}
+          className="layer-action layer-lock"
+        >
+          {layer.locked ? <LockSimple size={15} weight="fill" /> : <LockSimpleOpen size={15} />}
+        </button>
+        <button
+          type="button"
           onClick={(e) => { e.stopPropagation(); toggleLayerVisibility(layer.id); }}
           aria-label={layer.visible ? `Hide ${layer.name}` : `Show ${layer.name}`}
           title={layer.visible ? 'Hide layer' : 'Show layer'}
@@ -213,7 +234,7 @@ export function LayerItem({
         </button>
         <button
           type="button"
-          onClick={(e) => { e.stopPropagation(); removeLayer(layer.id); selectLayer(null); }}
+          onClick={(e) => { e.stopPropagation(); removeLayer(layer.id); }}
           aria-label={`Remove ${layer.name}`}
           title="Remove layer"
           className="layer-action layer-remove"

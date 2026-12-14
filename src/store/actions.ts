@@ -9,6 +9,9 @@ import {
   duplicateLayer,
   loadDocument,
   removeLayer,
+  removeLayers,
+  setLayersLocked,
+  topLevelIds,
   redo,
   resetDocument,
   toggleLayerVisibility,
@@ -23,6 +26,7 @@ import {
   $paletteOpen,
   $previewOpen,
   $selectedLayerId,
+  $selectedLayerIds,
   $shortcutsOpen,
   $showAdvancedGlass,
   $showGrid,
@@ -64,6 +68,11 @@ const selectedId = () => {
   return id && id !== CANVAS_SELECTION_ID && $layers.get().some((l) => l.id === id) ? id : null;
 };
 const hasSelection = () => selectedId() !== null;
+/** Every selected layer that still exists. The primary is always included. */
+const selectedIds = () => {
+  const exists = new Set($layers.get().map((l) => l.id));
+  return $selectedLayerIds.get().filter((id) => id !== CANVAS_SELECTION_ID && exists.has(id));
+};
 
 const exportAs = (detail: ExportOptions): void => {
   window.dispatchEvent(new CustomEvent<ExportOptions>('icon-export', { detail }));
@@ -203,15 +212,38 @@ export const COMMANDS: Command[] = [
   { id: 'edit.deselect', title: 'Deselect', group: 'Edit', run: () => selectLayer(null) },
 
   // Layer
-  { id: 'layer.duplicate', title: 'Duplicate layer', group: 'Layer', enabled: hasSelection, run: () => void duplicateLayer(selectedId()!) },
+  {
+    id: 'layer.duplicate',
+    title: 'Duplicate layer',
+    group: 'Layer',
+    enabled: hasSelection,
+    run: () => {
+      (async () => {
+        for (const id of topLevelIds(selectedIds())) await duplicateLayer(id);
+      })().catch(console.error);
+    },
+  },
   {
     id: 'layer.delete',
     title: 'Delete layer',
     group: 'Layer',
     enabled: hasSelection,
     run: () => {
-      removeLayer(selectedId()!);
-      selectLayer(null);
+      removeLayers(selectedIds());
+    },
+  },
+  {
+    id: 'layer.lock',
+    title: 'Lock or unlock layer',
+    group: 'Layer',
+    keys: 'mod+shift+l',
+    keywords: 'lock unlock editable',
+    enabled: hasSelection,
+    run: () => {
+      const ids = selectedIds();
+      const layers = $layers.get();
+      const anyUnlocked = ids.some((id) => !layers.find((l) => l.id === id)?.locked);
+      setLayersLocked(ids, anyUnlocked);
     },
   },
   { id: 'layer.visibility', title: 'Show or hide layer', group: 'Layer', keywords: 'toggle visible', enabled: hasSelection, run: () => toggleLayerVisibility(selectedId()!) },

@@ -1,6 +1,7 @@
 import { atom, batch, computed } from "nanostores";
 import {
     $selectedLayerId,
+    $selectedLayerIds,
     $iconPlatform,
     selectLayer,
     CANVAS_SELECTION_ID,
@@ -191,21 +192,117 @@ export function addGroup() {
     return group.id;
 }
 
-export function removeLayer(id: string) {
-    const layers = $layers.get();
-    // Propagate removal to all descendants
-    const toRemove = new Set<string>([id]);
-    let changed = true;
-    while (changed) {
-        changed = false;
-        for (const l of layers) {
-            if (l.parentId && toRemove.has(l.parentId) && !toRemove.has(l.id)) {
-                toRemove.add(l.id);
-                changed = true;
+/** The layer and everything nested inside it. */
+function subtreeIds(layers: Layer[], id: string): string[] {
+    const out = [id];
+    for (let i = 0; i < out.length; i++) {
+        for (const l of layers) if (l.parentId === out[i] && !out.includes(l.id)) out.push(l.id);
+    }
+    return out;
+}
+
+/**
+ * IDs of every layer that can't be edited on canvas: locked layers, and any
+ * layer inside a locked group. A single pass, so it is cheap to call per event.
+ */
+export function lockedLayerIds(layers: Layer[]): Set<string> {
+    const byId = new Map(layers.map(l => [l.id, l]));
+    const locked = new Set<string>();
+    for (const layer of layers) {
+        const seen = new Set<string>();
+        let cur: Layer | undefined = layer;
+        while (cur && !seen.has(cur.id)) {
+            if (cur.locked) {
+                locked.add(layer.id);
+                break;
             }
+            seen.add(cur.id);
+            cur = cur.parentId ? byId.get(cur.parentId) : undefined;
         }
     }
+    return locked;
+}
+
+export function isLayerLocked(layers: Layer[], id: string): boolean {
+    return lockedLayerIds(layers).has(id);
+}
+
+/** Drop selected IDs that no longer exist, keeping the primary layer valid. */
+function pruneSelection() {
+    const exists = new Set($layers.get().map(l => l.id));
+    const selected = $selectedLayerIds.get();
+    const kept = selected.filter(id => exists.has(id));
+    const primary = $selectedLayerId.get();
+    const primaryGone =
+        primary !== null && primary !== CANVAS_SELECTION_ID && !exists.has(primary);
+    if (kept.length === selected.length && !primaryGone) return;
+    batch(() => {
+        $selectedLayerIds.set(kept);
+        if (primaryGone) $selectedLayerId.set(kept.length ? kept[kept.length - 1] : null);
+    });
+}
+
+/**
+ * Remove layers with their children. Locked layers, and any layer whose subtree
+ * holds a locked layer, are left alone. Returns how many layers were removed,
+ * children included.
+ */
+export function removeLayers(ids: string[]): number {
+    const layers = $layers.get();
+    const locked = lockedLayerIds(layers);
+    const roots = [...new Set(ids)].filter(id => {
+        if (!layers.some(l => l.id === id) || locked.has(id)) return false;
+        return !subtreeIds(layers, id).some(sid => locked.has(sid));
+    });
+    if (!roots.length) return 0;
+    const toRemove = new Set(roots.flatMap(id => subtreeIds(layers, id)));
     $layers.set(layers.filter(l => !toRemove.has(l.id)));
+    $iconModified.set(true);
+    pruneSelection();
+    return toRemove.size;
+}
+
+/** Single-layer form of removeLayers. Returns false when nothing was removed. */
+export function removeLayer(id: string): boolean {
+    return removeLayers([id]) > 0;
+}
+
+/** Set the lock on several layers at once. Returns how many actually changed. */
+export function setLayersLocked(ids: string[], locked: boolean): number {
+    const layers = $layers.get();
+    const targets = new Set(
+        ids.filter(id => layers.some(l => l.id === id && !!l.locked !== locked)),
+    );
+    if (!targets.size) return 0;
+    $layers.set(layers.map(l => (targets.has(l.id) ? { ...l, locked } : l)));
+    $iconModified.set(true);
+    return targets.size;
+}
+
+/**
+ * The IDs that aren't inside another ID in the list. Duplicating or copying
+ * these covers a selected group with its children, without doubling them.
+ */
+export function topLevelIds(ids: string[]): string[] {
+    const layers = $layers.get();
+    const requested = new Set(ids);
+    return ids.filter(id => {
+        const self = layers.find(l => l.id === id);
+        if (!self) return false;
+        let parent = self.parentId;
+        while (parent) {
+            if (requested.has(parent)) return false;
+            parent = layers.find(l => l.id === parent)?.parentId ?? null;
+        }
+        return true;
+    });
+}
+
+/** Flip a layer's lock. Locks are part of the document, so the change is undoable. */
+export function toggleLayerLock(id: string) {
+    const layers = $layers.get();
+    if (!layers.some(l => l.id === id)) return;
+    $layers.set(layers.map(l => (l.id === id ? { ...l, locked: !l.locked } : l)));
     $iconModified.set(true);
 }
 
@@ -365,11 +462,31 @@ export function arrangeLayer(
         );
 }
 
-export function nudgeLayer(id: string, dx: number, dy: number) {
+/**
+ * Move the given layers by (dx, dy) in layout units. A group moves its children,
+ * as before. Locked layers stay where they are. Each layer moves once even when
+ * both a group and its child are passed in.
+ */
+export function nudgeLayers(ids: string[], dx: number, dy: number) {
     const platform = $iconPlatform.get();
+    const layers = $layers.get();
+    const locked = lockedLayerIds(layers);
+    const requested = new Set(ids);
+    const targets = new Set(
+        layers
+            .filter(
+                l =>
+                    l.type !== "group" &&
+                    (requested.has(l.id) ||
+                        (l.parentId !== null && requested.has(l.parentId))) &&
+                    !locked.has(l.id),
+            )
+            .map(l => l.id),
+    );
+    if (!targets.size) return;
     $layers.set(
-        $layers.get().map(l =>
-            (l.id === id || l.parentId === id) && l.type !== "group"
+        layers.map(l =>
+            targets.has(l.id)
                 ? {
                       ...l,
                       platformLayouts: {
@@ -390,6 +507,10 @@ export function nudgeLayer(id: string, dx: number, dy: number) {
         ),
     );
     $iconModified.set(true);
+}
+
+export function nudgeLayer(id: string, dx: number, dy: number) {
+    nudgeLayers([id], dx, dy);
 }
 
 // ── Style clipboard ──
@@ -433,6 +554,7 @@ export async function duplicateLayer(id: string) {
         collect(source).map(
             async (layer): Promise<Layer> => ({
                 ...structuredClone(layer),
+                locked: false,
                 id: ids.get(layer.id)!,
                 parentId:
                     layer.id === id
@@ -512,6 +634,8 @@ export function copyLayer(id: string) {
 }
 
 export function cutLayer(id: string) {
+    // A locked layer can't be removed, so cutting it would only be a copy.
+    if (isLayerLocked($layers.get(), id)) return null;
     const marker = copyLayer(id);
     if (marker) removeLayer(id);
     return marker;

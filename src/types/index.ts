@@ -121,6 +121,8 @@ export interface Layer {
     order: number;
     visible: boolean;
     collapsed?: boolean;
+    /** Locked layers can't be moved, nudged or deleted on canvas. Optional: older files lack it. */
+    locked?: boolean;
     blobUrl?: string;
     sourceFile?: string;
     opacity: number;

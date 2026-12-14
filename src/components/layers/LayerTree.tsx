@@ -7,7 +7,9 @@ import {
   removeLayer,
   duplicateLayer,
   arrangeLayer,
-  nudgeLayer,
+  nudgeLayers,
+  removeLayers,
+  topLevelIds,
   copyLayerStyle,
   pasteLayerStyle,
   copiedLayerMarker,
@@ -18,7 +20,7 @@ import {
   undo,
   redo,
 } from '../../store/iconStore';
-import { $persistenceEnabled, $selectedLayerId, $showGrid, selectLayer, inspectLayer, CANVAS_SELECTION_ID } from '../../store/uiStore';
+import { $persistenceEnabled, $selectedLayerId, $selectedLayerIds, $showGrid, selectLayer, inspectLayer, CANVAS_SELECTION_ID } from '../../store/uiStore';
 import { clearPersistence } from '../../store/persistence';
 import { $fileDropZone, addImageFiles, imageFiles } from '../useFileDrop';
 import { LayerItem } from './LayerItem';
@@ -194,13 +196,19 @@ export function LayerTree() {
       }
       const selectedId = $selectedLayerId.get();
       if (!selectedId || selectedId === CANVAS_SELECTION_ID) return;
+      // Delete, duplicate, nudge and lock act on the whole selection; arrange,
+      // style and clipboard still act on the primary layer.
+      const selectedIds = $selectedLayerIds.get().filter((id) => id !== CANVAS_SELECTION_ID);
+      // ⇧⌘L (lock) is the "layer.lock" command, handled by installGlobalShortcuts.
       if (e.key === 'Delete' || e.key === 'Backspace') {
         e.preventDefault();
-        removeLayer(selectedId);
-        selectLayer(null);
+        removeLayers(selectedIds);
       } else if (mod && e.key.toLowerCase() === 'd') {
         e.preventDefault();
-        duplicateLayer(selectedId).catch(console.error);
+        const ids = topLevelIds(selectedIds);
+        (async () => {
+          for (const id of ids) await duplicateLayer(id);
+        })().catch(console.error);
       } else if (mod && (e.key === ']' || e.key === '[')) {
         e.preventDefault();
         arrangeLayer(selectedId, e.key === ']' ? 'forward' : 'backward');
@@ -229,8 +237,8 @@ export function LayerTree() {
         e.preventDefault();
         const step = ((e.shiftKey ? 10 : 1) * 100) / 1024; // 1 or 10 pt
         setHistoryGesture(e.repeat);
-        nudgeLayer(
-          selectedId,
+        nudgeLayers(
+          selectedIds,
           e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0,
           e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0,
         );

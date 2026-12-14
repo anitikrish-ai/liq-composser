@@ -1,4 +1,4 @@
-import { atom } from 'nanostores';
+import { atom, batch } from 'nanostores';
 import type { AppearanceMode, IconPlatform } from '../types/index';
 
 export const ZOOM_LEVELS = [25, 50, 75, 100, 150, 200] as const;
@@ -47,7 +47,34 @@ export const $webgl2Status = atom<Webgl2Status>('inactive');
 export const $webgl2Error = atom<string>('');
 export const $webgl2Restores = atom<number>(0);
 
+/** Every selected layer. `$selectedLayerId` stays the primary one the inspector edits. */
+export const $selectedLayerIds = atom<string[]>([]);
+
 export function selectLayer(id: string | null) {
+  batch(() => {
+    $selectedLayerId.set(id);
+    $selectedLayerIds.set(id && id !== CANVAS_SELECTION_ID ? [id] : []);
+  });
+}
+
+/** Shift/⌘-click: add the layer to the selection, or remove it if it is already selected. */
+export function toggleLayerSelection(id: string) {
+  const ids = $selectedLayerIds.get();
+  batch(() => {
+    if (ids.includes(id)) {
+      const next = ids.filter((x) => x !== id);
+      $selectedLayerIds.set(next);
+      $selectedLayerId.set(next.length ? next[next.length - 1] : null);
+    } else {
+      $selectedLayerIds.set([...ids, id]);
+      $selectedLayerId.set(id);
+    }
+  });
+}
+
+/** Make a layer the primary without dropping the rest of an existing multi-selection. */
+export function makePrimaryLayer(id: string) {
+  if (!$selectedLayerIds.get().includes(id)) return selectLayer(id);
   $selectedLayerId.set(id);
 }
 

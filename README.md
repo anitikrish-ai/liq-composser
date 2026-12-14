@@ -81,6 +81,16 @@ Highlights, refraction, translucency, blur and shadows follow the formulas and v
 - `⌘]` / `⌘[` bring forward or send backward; `⌥⇧⌘F` / `⌥⇧⌘B` bring to front or send to back
 - `⌥⌘C` / `⌥⌘V` copy and paste style: glass, fill, opacity and blend mode
 - `⌥⌘G` toggle the icon grid
+- `⇧⌘L` lock or unlock the selected layers. A locked layer can't be moved, nudged, deleted or cut on canvas, and clicks pass through it
+- `⇧`-click or `⌘`/`Ctrl`-click layers in the list, or on the canvas, to build a multi-selection. Delete, duplicate, arrow-key nudging and lock then apply to every selected layer
+
+## Tests
+
+```sh
+npm test         # store tests for selection, locking, removal, nudging and history
+```
+
+See `docs/UPGRADE_PLAN.md` for the audit, what is implemented, and the remaining phases.
 
 ## Getting started (Build for Web)
 

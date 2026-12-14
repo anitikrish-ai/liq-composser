@@ -11,12 +11,16 @@ import {
     $background,
     updateLayer,
     setHistoryGesture,
+    lockedLayerIds,
 } from "../../store/iconStore";
 import {
     $appearanceMode,
     $lightAngle,
     $zoom,
     $selectedLayerId,
+    $selectedLayerIds,
+    toggleLayerSelection,
+    makePrimaryLayer,
     $hoveredLayerId,
     $webgl2Status,
     $webgl2Error,
@@ -156,6 +160,23 @@ async function getHitMask(
     return data;
 }
 
+/**
+ * Layers the pointer can pick or drag: visible, raster or vector artwork, and
+ * not locked (directly or through a locked group). Topmost first.
+ */
+function editableCandidates(layers: Layer[]): Layer[] {
+    const locked = lockedLayerIds(layers);
+    return layers
+        .filter(
+            (l) =>
+                l.visible &&
+                l.type !== "group" &&
+                !!l.blobUrl &&
+                !locked.has(l.id),
+        )
+        .sort((a, b) => b.order - a.order);
+}
+
 export function IconCanvas() {
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const layers = useStore($layers);
@@ -202,6 +223,8 @@ export function IconCanvas() {
         pendingX: number;
         pendingY: number;
         moved?: boolean;
+        /** Other selected layers. They move by the primary's offset. */
+        others: { layerId: string; origX: number; origY: number }[];
     } | null>(null);
 
     const workspaceRef = useRef<HTMLDivElement>(null);
@@ -461,6 +484,50 @@ export function IconCanvas() {
         [],
     );
 
+    // Starts a drag of `layer`, carrying every other selected, editable layer.
+    const beginDrag = (
+        layer: Layer,
+        e: React.PointerEvent<HTMLDivElement>,
+        target: HTMLDivElement,
+    ) => {
+        const selected = $selectedLayerIds.get();
+        const locked = lockedLayerIds(effectiveLayers);
+        const others = effectiveLayers
+            .filter(
+                (l) =>
+                    l.id !== layer.id &&
+                    selected.includes(l.id) &&
+                    l.visible &&
+                    l.type !== "group" &&
+                    !locked.has(l.id),
+            )
+            .map((l) => ({ layerId: l.id, origX: l.layout.x, origY: l.layout.y }));
+        dragState.current = {
+            layerId: layer.id,
+            startX: e.clientX,
+            startY: e.clientY,
+            origX: layer.layout.x,
+            origY: layer.layout.y,
+            rafId: 0,
+            pendingX: layer.layout.x,
+            pendingY: layer.layout.y,
+            others,
+        };
+        target.setPointerCapture(e.pointerId);
+    };
+
+    // Topmost candidate whose silhouette is under the pointer.
+    const findHitLayer = async (
+        nx: number,
+        ny: number,
+        candidates: Layer[],
+    ): Promise<string | null> => {
+        for (const l of candidates) {
+            if (await hitTestLayer(l, nx, ny)) return l.id;
+        }
+        return null;
+    };
+
     const handleCanvasPointerDown = useCallback(
         async (e: React.PointerEvent<HTMLDivElement>) => {
             if (e.button !== 0) return;
@@ -470,66 +537,37 @@ export function IconCanvas() {
             const nx = (e.clientX - rect.left) / iconSize;
             const ny = (e.clientY - rect.top) / iconSize;
             const target = e.currentTarget as HTMLDivElement;
+            const candidates = editableCandidates(effectiveLayers);
 
-            const alreadySelected = selectedLayerId
-                ? effectiveLayers.find(
-                      l =>
-                          l.id === selectedLayerId &&
-                          l.visible &&
-                          l.type !== "group" &&
-                          l.blobUrl,
-                  )
-                : null;
+            // Shift, ⌘ or Ctrl adds or removes the layer under the pointer. It never drags.
+            if (e.shiftKey || e.metaKey || e.ctrlKey) {
+                const hitId = await findHitLayer(nx, ny, candidates);
+                if (hitId) toggleLayerSelection(hitId);
+                return;
+            }
 
-            if (alreadySelected) {
-                dragState.current = {
-                    layerId: alreadySelected.id,
-                    startX: e.clientX,
-                    startY: e.clientY,
-                    origX: alreadySelected.layout.x,
-                    origY: alreadySelected.layout.y,
-                    rafId: 0,
-                    pendingX: alreadySelected.layout.x,
-                    pendingY: alreadySelected.layout.y,
-                };
-                target.setPointerCapture(e.pointerId);
+            // Fast path: the primary layer is still under the pointer.
+            const primary = selectedLayerId
+                ? candidates.find((l) => l.id === selectedLayerId)
+                : undefined;
+            if (primary) {
+                beginDrag(primary, e, target);
 
                 // Verify hit async; if miss, cancel drag and do full hit test
-                const hit = await hitTestLayer(alreadySelected, nx, ny);
+                const hit = await hitTestLayer(primary, nx, ny);
                 if (hit) return; // drag already armed, all good
 
                 // Miss — cancel drag and fall through to full search below
                 dragState.current = null;
             }
 
-            // Slow path: async hit test all visible layers
-            const visibleLayers = [...effectiveLayers]
-                .filter(l => l.visible && l.type !== "group" && l.blobUrl)
-                .sort((a, b) => b.order - a.order);
-
-            let hitId: string | null = null;
-            for (const l of visibleLayers) {
-                const hit = await hitTestLayer(l, nx, ny);
-                if (hit) {
-                    hitId = l.id;
-                    break;
-                }
-            }
-
+            // Slow path: hit test every editable layer, topmost first.
+            const hitId = await findHitLayer(nx, ny, candidates);
             if (hitId) {
-                selectLayer(hitId);
-                const layer = effectiveLayers.find(l => l.id === hitId)!;
-                dragState.current = {
-                    layerId: hitId,
-                    startX: e.clientX,
-                    startY: e.clientY,
-                    origX: layer.layout.x,
-                    origY: layer.layout.y,
-                    rafId: 0,
-                    pendingX: layer.layout.x,
-                    pendingY: layer.layout.y,
-                };
-                target.setPointerCapture(e.pointerId);
+                // Pressing a layer that is already selected keeps the whole selection.
+                makePrimaryLayer(hitId);
+                const layer = effectiveLayers.find((l) => l.id === hitId)!;
+                beginDrag(layer, e, target);
             } else {
                 selectLayer(null);
             }
@@ -557,11 +595,7 @@ export function IconCanvas() {
                     const rect = el.getBoundingClientRect();
                     const nx = (clientX - rect.left) / iconSize;
                     const ny = (clientY - rect.top) / iconSize;
-                    const visibleLayers = [...effectiveLayers]
-                        .filter(
-                            l => l.visible && l.type !== "group" && l.blobUrl,
-                        )
-                        .sort((a, b) => b.order - a.order);
+                    const visibleLayers = editableCandidates(effectiveLayers);
                     let hitId: string | null = null;
                     for (const l of visibleLayers) {
                         const hit = await hitTestLayer(l, nx, ny);
@@ -620,17 +654,32 @@ export function IconCanvas() {
                 ds.rafId = requestAnimationFrame(() => {
                     ds.rafId = 0;
                     if (!dragState.current) return;
+                    const cur = dragState.current;
                     const dragged = effectiveLayers.find(
-                        l => l.id === dragState.current!.layerId,
+                        l => l.id === cur.layerId,
                     );
                     if (!dragged) return;
                     updateLayer(dragged.id, {
                         layout: {
                             ...dragged.layout,
-                            x: dragState.current.pendingX,
-                            y: dragState.current.pendingY,
+                            x: cur.pendingX,
+                            y: cur.pendingY,
                         },
                     });
+                    // Snapping is decided by the primary; the rest keep their spacing.
+                    const offsetX = cur.pendingX - cur.origX;
+                    const offsetY = cur.pendingY - cur.origY;
+                    for (const o of cur.others) {
+                        const other = effectiveLayers.find(l => l.id === o.layerId);
+                        if (!other) continue;
+                        updateLayer(other.id, {
+                            layout: {
+                                ...other.layout,
+                                x: o.origX + offsetX,
+                                y: o.origY + offsetY,
+                            },
+                        });
+                    }
                     setHistoryGesture(true);
                 });
             }
