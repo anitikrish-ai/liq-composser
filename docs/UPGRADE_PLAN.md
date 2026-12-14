@@ -32,7 +32,7 @@ Baseline before this upgrade: `tsc` clean, production build clean, no tests.
 | Brief section | Status |
 | --- | --- |
 | 1. Editor | Multi-select, locking, rotate, flip and corner resize now exist. Not yet: group-level resize handles, multi-selection outlines, rulers, user guides, artboards, infinite canvas, pinch zoom, smart alignment guides, copy and paste of several layers, and multi-layer transforms. |
-| 2. Glass engine | Refraction, aberration, blur, frostiness, shadows and highlights exist. `fresnel` and `glare` in `src/types/index.ts` are still declared and never read. Not yet: environment reflection, thickness model, separate roughness, material presets beyond the four appearances. The shader cannot be checked without a GPU here. |
+| 2. Glass engine | Refraction, aberration, blur, frostiness, shadows and highlights exist. The unused `fresnel`, `glare` and `tint` fields were removed. Not yet: environment reflection, thickness model, separate roughness, material presets beyond the four appearances. The shader cannot be checked without a GPU here. |
 | 3. Vector studio | Not started. The shape library offers basic shapes only. No Bézier paths, node editing, boolean operations, path outlining or compound paths. |
 | 4. Typography | Not started. |
 | 5. Image tools | Raster import works. Not yet: per-layer adjustments, background removal, masking, tracing. |
@@ -141,10 +141,32 @@ behaviour can be tested here. It will not cut out complex photographs. A model
 could be added later, but it would need a licence check, a download size decision,
 and a browser test. None of those are possible from this environment.
 
+## 2d. Stability and quality pass
+
+- **Pictures stay in step with storage.** Persistence used to save a layer's
+  picture only when the layer first appeared. Now `src/store/assetSync.ts`
+  compares each layer's picture with the last one saved. It rewrites a picture
+  that was replaced in place, and it rewrites an older picture when undo brings
+  it back. Writes run one at a time, so an older write can't finish last.
+  Previously, undoing a background removal left the removed version in storage.
+- **Background removal runs in a worker.** `src/engine/backgroundRemoval.worker.ts`
+  holds the pure algorithm, and `src/engine/removalClient.ts` runs it in a Web
+  Worker so large pictures don't freeze the editor. If workers are unavailable,
+  or the worker fails, the work runs on the page instead. The worker is built as
+  its own chunk.
+- **Dead glass settings removed.** `fresnel`, `glare` and `tint` on the glass
+  config were declared but never read. They are gone from the type. Files that
+  still contain them still open, and the fields are dropped when a preset is saved.
+  Add them back, with a shader implementation, if they are needed later.
+- **No reordering while searching.** A search shows a filtered list, so dragging
+  a layer is disabled until the search is cleared.
+- **One quality gate.** `npm run check` runs the production build, which
+  type-checks, and then the full test suite.
+
 ## 3. Verification
 
 - `npx tsc --noEmit`: passes.
-- `npm test`: 81 tests pass across the store (selection, locking, removal,
+- `npm test`: 88 tests pass across the store (selection, locking, removal,
   nudging, duplicate, cut, bulk lock, rotation and flip, undo, glass presets),
   the transform maths, colour maths and tokens, project statistics, layer search,
   background removal and drop-point maths.
@@ -159,8 +181,9 @@ and a browser test. None of those are possible from this environment.
    anything found. Add a Playwright test for the canvas once a browser can run.
 2. Multi-selection visuals: outlines for every selected layer, multi-layer copy
    and paste, and an inspector summary for multiple layers.
-3. Glass engine: implement `fresnel` and `glare` in the shader, or remove them from
-   the types. Add the environment-reflection term and the material presets.
+3. Glass engine: add Fresnel and glare to the shader if they are wanted (the
+   fields were removed as unused). Add the environment-reflection term and the
+   material presets.
 4. Platforms and previews: Android, Windows and favicon artboards with real
    dimensions and masks, and a preview for each.
 5. Export center: SVG and PDF output, batch export, naming templates and presets,

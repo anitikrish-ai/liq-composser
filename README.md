@@ -94,10 +94,12 @@ Highlights, refraction, translucency, blur and shadows follow the formulas and v
 - Project statistics: a summary of layers, glass, locked, hidden and rotated items
 - Selected layers that aren't being edited show a dashed outline, so a multi-selection is visible on canvas Browsers that can't encode WebP fall back to an error message rather than a PNG saved under a `.webp` name
 
-## Tests
+## Tests and checks
 
 ```sh
-npm test         # selection, locking, removal, nudging, history, rotation/flip and transform maths
+npm test         # 88 tests: store, transforms, colour, tokens, statistics, search, glass presets,
+                 # background removal (including the worker), drop-point maths, asset sync
+npm run check    # production build (type-checks) and the full test suite
 ```
 
 See `docs/UPGRADE_PLAN.md` for the audit, what is implemented, and the remaining phases.

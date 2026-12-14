@@ -345,7 +345,7 @@ export function LayerTree() {
             depth={row.depth}
             isDragging={!!dragId && (dragId === row.layer.id || dragId === row.layer.parentId)}
             isInsideTarget={insideId === row.layer.id}
-            onPointerDown={onRowPointerDown}
+            onPointerDown={query.trim() ? undefined : onRowPointerDown}
           />
         ))}
         {indicator && (

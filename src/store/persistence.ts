@@ -1,3 +1,4 @@
+import { planAssetSync } from './assetSync';
 import { atom, batch, effect } from 'nanostores';
 import { $layers, $background, $iconName, bgColorsFromHueTint } from './iconStore';
 import { $appearanceMode, $zoom, setAppearanceMode, setZoom, $persistenceEnabled, $iconPlatform, setIconPlatform, $tintHue, $tintSaturation, $tintLightness } from './uiStore';
@@ -170,32 +171,28 @@ export async function initPersistence() {
     }
   });
 
-  const persistedAssetIds = new Set<string>(
-    $layers.get().filter(l => l.blobUrl).map(l => l.id)
+  // Keep IndexedDB in step with the picture each layer shows, whenever layers change.
+  // This covers undo and redo and pictures replaced in place, not only new layers.
+  // Writes run one at a time, so an older write can never finish after a newer one.
+  let assetUrls = new Map<string, string>(
+    $layers.get().flatMap(l => (l.blobUrl ? [[l.id, l.blobUrl] as [string, string]] : [])),
   );
-
-  // Sync blob assets to/from IDB whenever layers change
-  $layers.listen(async (layers) => {
+  let assetQueue: Promise<void> = Promise.resolve();
+  $layers.listen(layers => {
+    const plan = planAssetSync(assetUrls, layers);
+    assetUrls = plan.next;
     if (!$persistenceEnabled.get()) return;
-    // Save new blob assets
-    for (const l of layers) {
-      if (l.blobUrl && !persistedAssetIds.has(l.id)) {
-        persistedAssetIds.add(l.id);
+    assetQueue = assetQueue.then(async () => {
+      for (const { id, url } of plan.save) {
         try {
-          const resp = await fetch(l.blobUrl);
-          const blob = await resp.blob();
-          await setAsset(l.id, blob);
-        } catch {}
+          const blob = await (await fetch(url)).blob();
+          await setAsset(id, blob);
+        } catch {
+          // The picture may already be gone. The next change to this layer tries again.
+        }
       }
-    }
-    // Remove IDB entries for deleted layers
-    const currentIds = new Set(layers.map(l => l.id));
-    for (const id of [...persistedAssetIds]) {
-      if (!currentIds.has(id)) {
-        persistedAssetIds.delete(id);
-        removeAsset(id).catch(() => {});
-      }
-    }
+      for (const id of plan.remove) removeAsset(id).catch(() => {});
+    });
   });
 
   let initialRun = true;

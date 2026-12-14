@@ -1,7 +1,8 @@
 import { $layers, updateLayer } from '../store/iconStore';
 import { persistLayerAsset } from '../store/persistence';
 import { toast } from '../store/toastStore';
-import { removeBackground, type RemovalError } from './backgroundRemoval';
+import type { RemovalError } from './backgroundRemoval';
+import { runRemoval } from './removalClient';
 
 /** Largest side processed at full resolution. Bigger pictures are scaled down first. */
 const MAX_SIDE = 4096;
@@ -46,7 +47,7 @@ export async function removeBackgroundFromBlob(
     sctx.drawImage(bitmap, 0, 0, mw, mh);
     const probe = sctx.getImageData(0, 0, mw, mh);
 
-    const result = removeBackground(probe.data, mw, mh, { tolerance });
+    const result = await runRemoval(probe.data, mw, mh, tolerance);
     if (!result.ok) throw new BackgroundRemovalError(result.error);
 
     // Keep the picture at full resolution. The matte's alpha is stretched over it.

@@ -86,9 +86,13 @@ const CUSTOM_LIMIT = 20;
 
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
-/** The glass settings worth saving. Unused fields (fresnel, glare) and the mode are left out. */
+/**
+ * The glass settings worth saving. The mode is left out, and so are fields from
+ * older files that the renderer no longer reads.
+ */
 export function glassSnapshot(cfg: LiquidGlassConfig): Partial<LiquidGlassConfig> {
-  const { fresnel: _fresnel, glare: _glare, mode: _mode, ...rest } = cfg;
+  const { mode: _mode, ...rest } = cfg as LiquidGlassConfig & Record<string, unknown>;
+  for (const legacy of ['fresnel', 'glare', 'tint']) delete (rest as Record<string, unknown>)[legacy];
   return clone(rest);
 }
 

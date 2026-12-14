@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { $layers, $iconModified, createLayer, createGroup, clearHistory } from '../iconStore';
 import { BUILTIN_GLASS_PRESETS, applyGlassPreset, glassSnapshot } from '../../engine/glassPresets';
-import type { Layer } from '../../types/index';
+import type { Layer, LiquidGlassConfig } from '../../types/index';
 
 const byId = (id: string) => $layers.get().find((l) => l.id === id)!;
 const withId = (id: string, extra: Partial<Layer> = {}): Layer => ({ ...createLayer(id), id, ...extra });
@@ -45,12 +45,12 @@ describe('applyGlassPreset', () => {
 });
 
 describe('glassSnapshot', () => {
-  it('leaves out the unused fresnel and glare settings and the mode', () => {
-    const cfg = withId('a', { liquidGlass: { ...createLayer('x').liquidGlass, fresnel: { enabled: true, range: 1, factor: 1, hardness: 1 } } }).liquidGlass;
+  it('leaves out the mode and fields from older files', () => {
+    const cfg = { ...createLayer('x').liquidGlass, mode: 'all', fresnel: { enabled: true }, glare: { enabled: true } } as unknown as LiquidGlassConfig;
     const snap = glassSnapshot(cfg) as Record<string, unknown>;
+    expect('mode' in snap).toBe(false);
     expect('fresnel' in snap).toBe(false);
     expect('glare' in snap).toBe(false);
-    expect('mode' in snap).toBe(false);
     expect(snap.enabled).toBe(true);
   });
 });

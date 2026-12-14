@@ -87,20 +87,6 @@ export interface LiquidGlassConfig {
     specularIntensity?: number;
     effects?: Partial<LayerEffects>;
     refraction?: { enabled: boolean };
-    fresnel?: {
-        enabled: boolean;
-        range: number;
-        factor: number;
-        hardness: number;
-    };
-    glare?: {
-        enabled: boolean;
-        range: number;
-        convergence: number;
-        factor: number;
-        angle: number;
-    };
-    tint?: { r: number; g: number; b: number; a: number };
 }
 
 export interface LayerLayout {
